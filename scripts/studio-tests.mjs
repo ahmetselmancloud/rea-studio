@@ -39,6 +39,7 @@ import {
   runRebuildWithCli,
   writeSpecFile,
 } from "../backend/rebuildEngine.js";
+import { hashFileQuick, resolveRizinBinary } from "../backend/rizinFast.js";
 import { Il2CppIndex } from "../backend/il2cppParser.js";
 import { enrichGhidraC, resolveWindowsCommandShell } from "../backend/ghidraTargeted.js";
 import { extractZipEntryToFile, findZipEntry, listZipEntries, readZipEntryBuffer } from "../backend/zipLite.js";
@@ -3828,6 +3829,16 @@ test("arayüz Clean Room anahtarını, Ghidra Derin Analiz düğmesini ve Rebuil
   assert.match(rendererSrc, /api\.runDeepGhidra\(/);
   assert.match(rendererSrc, /api\.generateRebuildSpec\(/);
   assert.match(rendererSrc, /api\.startRebuild\(/);
+});
+
+test("rizinFast hashFileQuick deterministik ve hızlı çalışır", () => {
+  const sampleFile = path.join(TMP, "rizin-sample.bin");
+  fs.writeFileSync(sampleFile, Buffer.from("MZ_FAKE_BINARY_PAYLOAD_12345"));
+  const h1 = hashFileQuick(sampleFile);
+  const h2 = hashFileQuick(sampleFile);
+  assert.equal(h1, h2);
+  assert.equal(h1.length, 16);
+  assert.equal(typeof resolveRizinBinary, "function");
 });
 
 // ---------------------------------------------------------------------------

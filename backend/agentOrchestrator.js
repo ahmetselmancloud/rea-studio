@@ -6,6 +6,7 @@ import {
   readDirectoryTextFile,
 } from "./codeExtractor.js";
 import { decompileTargetedWithGhidra } from "./ghidraTargeted.js";
+import { disassembleWithRizin, resolveRizinBinary } from "./rizinFast.js";
 import { InvestigationMemory } from "./investigationMemory.js";
 import {
   buildExternalHeaders,
@@ -1677,17 +1678,50 @@ export class AgentOrchestrator {
           dossier = null;
         }
 
-        const codeText = pseudo || dossier?.pseudocode || dossier?.pseudo_code || "";
+        let codeText = pseudo || dossier?.pseudocode || dossier?.pseudo_code || "";
+        let codeLang = "c";
+
+        // Ghidra tam oturumu kapalıysa (Rizin/PE hızlı mod) adres üzerinden Hedefli Ghidra (-noanalysis) veya Rizin disassembly dene.
+        if (!codeText && target.path) {
+          const addrMatch = /0x[0-9a-fA-F]{4,16}/.exec(String(args.procedure || ""));
+          const matchedProc = !addrMatch
+            ? (target.procedures || []).find(
+                (p) =>
+                  typeof p === "object" &&
+                  (p.name === args.procedure || p.address === args.procedure),
+              )
+            : null;
+          const targetAddr = addrMatch ? addrMatch[0] : matchedProc?.address;
+
+          if (targetAddr && /^0x[0-9a-fA-F]+$/i.test(targetAddr)) {
+            if (resolveRizinBinary(settings?.rizinPath || "")) {
+              try {
+                const dis = await disassembleWithRizin({
+                  binaryPath: target.path,
+                  rizinPath: settings?.rizinPath || "",
+                  address: targetAddr,
+                });
+                if (dis?.ok && dis.assembly) {
+                  codeText = dis.assembly;
+                  codeLang = "x86asm";
+                }
+              } catch {
+                // fallback below
+              }
+            }
+          }
+        }
+
         if (!codeText) {
           throw new Error(
-            `'${args.procedure}' sembolünün C sözde kodu Ghidra tarafından üretilemedi. Fonksiyon harici bir DLL kütüphanesine (import) ait olabilir veya gövdesi bulunmuyor.`
+            `'${args.procedure}' sembolünün kodu üretilemedi. Fonksiyon harici bir DLL kütüphanesine (import) ait olabilir veya gövdesi bulunmuyor.`
           );
         }
 
         const artifact = recordArtifact({
           title: String(args.procedure),
           source: target.displayName,
-          language: "c",
+          language: codeLang,
           code: codeText,
         });
         if (artifact) emit("code_artifact", artifact);

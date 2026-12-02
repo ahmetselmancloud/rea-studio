@@ -3423,16 +3423,16 @@ els.btnAnalysisModeToggle?.addEventListener("click", async () => {
 els.btnRunGhidraDeep?.addEventListener("click", async () => {
   if (!els.btnRunGhidraDeep) return;
   els.btnRunGhidraDeep.disabled = true;
-  els.btnRunGhidraDeep.textContent = "Ghidra Analiz Ediyor…";
+  els.btnRunGhidraDeep.textContent = "Derin Analiz Çalışıyor…";
   try {
     const updated = await api.runDeepGhidra();
     if (updated) renderActiveTarget(updated);
   } catch (err) {
-    appendLog(`[Ghidra] Derin analiz hatası: ${err?.message || String(err)}`);
-    alert(`Ghidra derin analizi tamamlanamadı: ${err?.message || String(err)}`);
+    appendLog(`[Analiz] Derin analiz hatası: ${err?.message || String(err)}`);
+    alert(`Derin analiz tamamlanamadı: ${err?.message || String(err)}`);
   } finally {
     els.btnRunGhidraDeep.disabled = false;
-    els.btnRunGhidraDeep.textContent = "Ghidra Derin Analiz Başlat";
+    els.btnRunGhidraDeep.textContent = "Hızlı Derin Analiz Başlat";
   }
 });
 

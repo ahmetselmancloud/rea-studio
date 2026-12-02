@@ -379,6 +379,7 @@ export async function decompileTargetedWithGhidra({
         ];
 
     const env = { ...process.env };
+    if (!env.MAXMEM) env.MAXMEM = "6G";
     if (settings?.javaHome && fs.existsSync(settings.javaHome)) {
       env.JAVA_HOME = settings.javaHome;
       const javaBin = path.join(settings.javaHome, "bin");

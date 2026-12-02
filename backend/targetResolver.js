@@ -6,6 +6,7 @@ import { PULLS_DIR, WORKSPACE_DIR } from "../config/defaults.js";
 import { listAsarEntries, listDirectorySourceFiles } from "./codeExtractor.js";
 import { Il2CppIndex } from "./il2cppParser.js";
 import { inspectPeBinary } from "./peInspector.js";
+import { analyzeWithRizin, resolveRizinBinary } from "./rizinFast.js";
 import { extractZipEntryToFile, listZipEntries, readZipEntryBuffer } from "./zipLite.js";
 
 const execFileAsync = promisify(execFile);
@@ -1221,9 +1222,38 @@ export class TargetSession {
   async runDeepGhidraAnalysis(settings) {
     const target = this.activeTarget;
     if (!target || target.kind !== "native") {
-      throw new Error("Ghidra derin analizi yalnızca native hedeflerde çalıştırılabilir.");
+      throw new Error("Derin analiz yalnızca native hedeflerde çalıştırılabilir.");
     }
     target.ghidraStatus = "running";
+
+    // 1) Rizin kuruluysa önce 10-20x daha hızlı C tabanlı Rizin analizini (SHA-256 önbellekli) çalıştır.
+    const rizinBin = resolveRizinBinary(settings?.rizinPath || "");
+    if (rizinBin) {
+      this.onProgress(`Rizin hızlı derin analiz başlatıldı: ${target.displayName}...`);
+      try {
+        const rizinRes = await analyzeWithRizin({
+          binaryPath: target.path,
+          rizinPath: rizinBin,
+          timeoutMs: 45_000,
+          onProgress: (msg) => this.onProgress(msg),
+        });
+        if (rizinRes?.ok && rizinRes.procedures.length > 0) {
+          const peImports = target.peInfo?.explorerProcedures || [];
+          target.procedures = [...rizinRes.procedures, ...peImports];
+          target.ghidraStatus = "ready";
+          target.rizinReady = true;
+          target.runtimeHint = `${target.runtimeHint || "Native"} · Rizin (${rizinRes.functionCount} fn${rizinRes.cached ? ", önbellek" : ""})`;
+          this.onProgress(
+            `Rizin derin analizi tamamlandı (${rizinRes.functionCount} fonksiyon${rizinRes.cached ? " — önbellekten anında" : ""}).`,
+          );
+          return target;
+        }
+      } catch (rizErr) {
+        this.onProgress(`Rizin tamamlanamadı (${rizErr?.message || rizErr}); Ghidra deneniyor...`);
+      }
+    }
+
+    // 2) Rizin yoksa veya sonuç vermezse Ghidra tam analizine düş.
     this.onProgress(`Ghidra derin analizi başlatıldı: ${target.displayName} (büyük dosyalarda 1-3 dk sürebilir)...`);
     try {
       const openRes = await this.rea.callTool(
