@@ -31,6 +31,70 @@ import { auditTextClaims, formatClaimAudit } from "./claimVerifier.js";
 import { resolveModelProfiles } from "./modelProfiles.js";
 import { WORKSPACE_DIR } from "../config/defaults.js";
 
+function stripAuditBlocks(text) {
+  return String(text || "")
+    .replace(/\n*(?:---\s*\n*)?(?:#{1,4}\s*)?Kanıt denetimi[\s\S]*$/gi, "")
+    .trim();
+}
+
+function looksLikeFakeToolTranscript(text) {
+  const s = String(text || "");
+  return /(?:search_strings|search_functions|trace_feature|decompile_function|search_classes)\s*\([^)]*\)\s*(?:→|->|:)\s*/i.test(
+    s,
+  );
+}
+
+const TR_EN_NATIVE_HINTS = [
+  [/indir|download/i, "download"],
+  [/kuyruk|queue|sıra/i, "queue"],
+  [/hız|transfer|aktarım/i, "transfer"],
+  [/duraklat|pause/i, "pause"],
+  [/devam|resume/i, "resume"],
+  [/lisans|fatura|abonelik|serial|trial|license/i, "license"],
+  [/ağ|sunucu|http|api|soket|socket/i, "http"],
+  [/eklenti|tarayıcı|browser|chrome|extension/i, "browser"],
+];
+
+async function autoPrefetchNativeContext(target, userMessage) {
+  if (!target || target.kind !== "native" || !target.path) return null;
+  const msg = String(userMessage || "");
+  const keywords = new Set();
+  for (const [rx, kw] of TR_EN_NATIVE_HINTS) {
+    if (rx.test(msg)) keywords.add(kw);
+  }
+  const rawEnglish = msg.match(/[a-zA-Z]{4,}/g) || [];
+  for (const w of rawEnglish.slice(0, 4)) {
+    const low = w.toLowerCase();
+    if (!QUERY_STOPWORDS.has(low)) keywords.add(low);
+  }
+  const query = [...keywords].slice(0, 5).join(" ");
+  if (!query) return null;
+
+  const scanned = await searchBinaryStrings(target.path, query, { limit: 25 });
+  const topFns = (target.procedures || [])
+    .filter((p) => typeof p === "object" && !p.external)
+    .sort((a, b) => (b.size || 0) - (a.size || 0))
+    .slice(0, 12)
+    .map((p) => `${p.name} (${p.address}, ${p.size || 0}B)`);
+
+  if ((!scanned.matches || scanned.matches.length === 0) && topFns.length === 0) return null;
+  const lines = [
+    `\n\nOTOMATİK ÖN-ARAMA KANITLARI (${target.displayName}, sorgu: "${query}"):`,
+    "DİKKAT: Aşağıdakiler diskten doğrulanmış GERÇEK bulgulardır. Liste dışından fonksiyon/dosya adı UYDURMA; detay için bu adreslerle decompile_function çağır.",
+  ];
+  if (scanned.matches?.length) {
+    lines.push("Bulunan gerçek metinler:");
+    for (const m of scanned.matches.slice(0, 20)) {
+      lines.push(`- [${m.offset}/${m.encoding}] ${m.value}`);
+    }
+  }
+  if (topFns.length) {
+    lines.push(`En büyük iç fonksiyon adresleri: ${topFns.join(", ")}`);
+  }
+  const block = lines.join("\n");
+  return { block, query, matches: scanned.matches || [], topFns };
+}
+
 function truncateText(text, maxChars = 12_000) {
   if (typeof text !== "string") return "";
   if (text.length <= maxChars) return text;
@@ -1841,7 +1905,8 @@ export class AgentOrchestrator {
       messages: this._compactMessagesForPrompt(messages),
       stream: true,
       temperature:
-        temperature ?? (settings.enableThinking ? 0.75 : 0.35),
+        temperature ??
+        (settings?.engineMode === "embedded" ? 0.15 : settings.enableThinking ? 0.75 : 0.35),
       top_p: 0.9,
       presence_penalty: 0.2,
       max_tokens:
@@ -1955,7 +2020,10 @@ export class AgentOrchestrator {
     ].join("\n");
     const messages = [
       { role: "system", content: `${systemPrompt}${activityBlock}${ragBlock}` },
-      ...history.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+      ...history.slice(-8).map((m) => ({
+        role: m.role,
+        content: m.role === "assistant" ? stripAuditBlocks(m.content) : m.content,
+      })),
       { role: "user", content: userMessage },
     ];
 
@@ -2055,16 +2123,37 @@ export class AgentOrchestrator {
     const ragBlock = ragContext
       ? `\n\nİLGİLİ KANIT KIRINTILARI (yerel FTS5/BM25 ile seçildi; bağlam sınırı için kırınıklar):\n${String(ragContext).slice(0, 4000)}`
       : "";
+    const turnEvidence = [];
+    let prefetchBlock = "";
+    if (target?.kind === "native" && settings?.analysisMode !== "clean-room") {
+      try {
+        const prefetched = await autoPrefetchNativeContext(target, userMessage);
+        if (prefetched?.block) {
+          prefetchBlock = prefetched.block;
+          turnEvidence.push({
+            id: `prefetch_${Date.now()}`,
+            title: `Otomatik Ön-Arama (${prefetched.query})`,
+            kind: "code",
+            source: target.displayName,
+            content: prefetched.block,
+          });
+        }
+      } catch {
+        // ön-arama opsiyoneldir
+      }
+    }
     const systemMsg = {
       role: "system",
-      content: `${buildSystemPrompt(target)}${this.memory.toPrompt()}${activityBlock}${ragBlock}`,
+      content: `${buildSystemPrompt(target)}${this.memory.toPrompt()}${activityBlock}${ragBlock}${prefetchBlock}`,
     };
-    const trimmedHistory = history.slice(-8).map((m) => ({ role: m.role, content: m.content }));
+    const trimmedHistory = history.slice(-8).map((m) => ({
+      role: m.role,
+      content: m.role === "assistant" ? stripAuditBlocks(m.content) : m.content,
+    }));
     const messages = [systemMsg, ...trimmedHistory, { role: "user", content: userMessage }];
     const tools = getToolsForTarget(target);
 
     let codeArtifactsThisTurn = 0;
-    const turnEvidence = [];
     const emitRaw = emit;
     emit = (type, data) => {
       if (type === "code_artifact" && data?.meta?.kind !== "type_summary") {
@@ -2120,7 +2209,10 @@ export class AgentOrchestrator {
         tools,
         signal,
         emit,
-        temperature: this._modelTemperature(settings, "explainer"),
+        temperature:
+          settings?.engineMode === "embedded"
+            ? 0.15
+            : this._modelTemperature(settings, "explainer"),
       });
 
       const assistantContent = turnResult.content;
@@ -2133,6 +2225,19 @@ export class AgentOrchestrator {
       if (!toolCalls || toolCalls.length === 0) {
         const stalling = looksLikeStallingPlan(assistantContent);
         const textTool = findTextToolCall(assistantContent);
+        const fakeToolOut = executedToolCalls === 0 && looksLikeFakeToolTranscript(assistantContent);
+        if (fakeToolOut && !textToolNudged && tools.length > 0 && step < maxSteps - 1) {
+          textToolNudged = true;
+          fullAssistantText = "";
+          emit("status", "Sahte araç çıktısı engellendi; gerçek araç çağrısı isteniyor...");
+          messages.push({ role: "assistant", content: assistantContent });
+          messages.push({
+            role: "user",
+            content:
+              "HATA: Hiç araç çağırmadan metin içinde araç sonucu yazdın. Sahte araç çıktısı veya fonksiyon adı UYDURMA. Gerçekten tool_call ile search_strings / search_functions / decompile_function çağır ya da yalnızca yukarıdaki Otomatik Ön-Arama bulgularını raporla.",
+          });
+          continue;
+        }
 
         // Araç çağrısını düz metin olarak yazdıysa gerçek tool call üretmesini iste.
         if (textTool && !textToolNudged) {
