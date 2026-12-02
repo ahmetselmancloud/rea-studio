@@ -394,28 +394,50 @@ export class TargetSession {
       );
     }
 
+    const warnings = [];
     this.onProgress("APK JADX ile inceleniyor (ilk yükleme birkaç saniye sürebilir)...");
-    const pkgRes = await this.rea.callTool(
-      settings,
-      "inspect_android_package",
-      { path: baseApk, detail: "summary" },
-      180_000,
-    );
-    const pkgView = unwrapReaData(pkgRes) || {};
-    const pkgInfo = pkgView.summary
-      ? { ...pkgView.summary, parent_evidence_id: pkgView.parent_evidence_id }
-      : pkgView;
-    const parentEvidenceId = pkgView.parent_evidence_id || pkgRes.data?.evidence_id || null;
+    let pkgInfo = {};
+    let parentEvidenceId = null;
+    try {
+      const pkgRes = await this.rea.callTool(
+        settings,
+        "inspect_android_package",
+        { path: baseApk, detail: "summary" },
+        90_000,
+      );
+      const pkgView = unwrapReaData(pkgRes) || {};
+      pkgInfo = pkgView.summary
+        ? { ...pkgView.summary, parent_evidence_id: pkgView.parent_evidence_id }
+        : pkgView;
+      parentEvidenceId = pkgView.parent_evidence_id || pkgRes.data?.evidence_id || null;
+    } catch (pkgErr) {
+      warnings.push({
+        severity: "warning",
+        code: "apk_jadx_pkg_timeout",
+        title: "JADX paket özeti zaman aşımına uğradı (yerel APK tarayıcı ile açıldı)",
+        detail: pkgErr?.message || String(pkgErr),
+      });
+    }
 
     this.onProgress("Java/DEX sınıf listesi taranıyor...");
-    const clsRes = await this.rea.callTool(
-      settings,
-      "search_android_classes",
-      { path: baseApk, query: "" },
-      180_000,
-    );
-    const clsInfo = unwrapReaData(clsRes) || {};
-    const allClasses = Array.isArray(clsInfo.matches) ? clsInfo.matches : [];
+    let allClasses = [];
+    try {
+      const clsRes = await this.rea.callTool(
+        settings,
+        "search_android_classes",
+        { path: baseApk, query: "" },
+        90_000,
+      );
+      const clsInfo = unwrapReaData(clsRes) || {};
+      allClasses = Array.isArray(clsInfo.matches) ? clsInfo.matches : [];
+    } catch (clsErr) {
+      warnings.push({
+        severity: "warning",
+        code: "apk_jadx_cls_timeout",
+        title: "JADX sınıf listesi zaman aşımına uğradı (IL2CPP / ZIP katmanı yüklendi)",
+        detail: clsErr?.message || String(clsErr),
+      });
+    }
     const packageName = pkgInfo.package_name || options.packageName || null;
 
     // Tüm APK parçalarının (base + split_config.*)ZIP dizinlerini hızla tara
@@ -436,7 +458,6 @@ export class TargetSession {
     }
 
     const runtimeHints = [];
-    const warnings = [];
     const engines = {
       il2cpp: false,
       mono: false,
@@ -895,14 +916,25 @@ export class TargetSession {
       params.source_paths = sourcePaths;
     }
 
-    const res = await this.rea.callTool(
-      settings,
-      "analyze_javascript_application",
-      params,
-      240_000,
-    );
-    const info = unwrapReaData(res) || {};
-    const evidenceId = info.parent_evidence_id || res.data?.evidence_id || null;
+    let info = {};
+    let evidenceId = null;
+    try {
+      const res = await this.rea.callTool(
+        settings,
+        "analyze_javascript_application",
+        params,
+        35_000,
+      );
+      info = unwrapReaData(res) || {};
+      evidenceId = info.parent_evidence_id || res.data?.evidence_id || null;
+    } catch (jsErr) {
+      warnings.push({
+        severity: "warning",
+        code: "electron_graph_timeout",
+        title: "Hızlı dosya modunda açıldı (büyük Electron / JS uygulaması)",
+        detail: `${jsErr?.message || String(jsErr)} — ${files.length} uygulama dosyası doğrudan yüklendi; tüm kaynak dosyalarını anında arayıp okuyabilirsin.`,
+      });
+    }
 
     this.activeTarget = {
       kind: "electron",
@@ -920,21 +952,45 @@ export class TargetSession {
 
   async openManaged(settings, detected) {
     this.onProgress(".NET / Unity derlemesi inceleniyor...");
-    const artRes = await this.rea.callTool(
-      settings,
-      "inspect_managed_artifact",
-      { path: detected.path, detail: "summary" },
-      120_000,
-    );
-    const artInfo = unwrapReaData(artRes) || {};
-    const memRes = await this.rea.callTool(
-      settings,
-      "inspect_managed_members",
-      { path: detected.path, detail: "summary" },
-      120_000,
-    );
-    const memInfo = unwrapReaData(memRes) || {};
-    const membersEvidenceId = memInfo.parent_evidence_id || memRes.data?.evidence_id || null;
+    const warnings = [];
+    let artInfo = {};
+    let memInfo = {};
+    let membersEvidenceId = null;
+
+    try {
+      const artRes = await this.rea.callTool(
+        settings,
+        "inspect_managed_artifact",
+        { path: detected.path, detail: "summary" },
+        45_000,
+      );
+      artInfo = unwrapReaData(artRes) || {};
+    } catch (err) {
+      warnings.push({
+        severity: "warning",
+        code: "managed_artifact_timeout",
+        title: ".NET derleme özeti zaman aşımına uğradı (hızlı PE moduna geçildi)",
+        detail: err?.message || String(err),
+      });
+    }
+
+    try {
+      const memRes = await this.rea.callTool(
+        settings,
+        "inspect_managed_members",
+        { path: detected.path, detail: "summary" },
+        45_000,
+      );
+      memInfo = unwrapReaData(memRes) || {};
+      membersEvidenceId = memInfo.parent_evidence_id || memRes.data?.evidence_id || null;
+    } catch (err) {
+      warnings.push({
+        severity: "warning",
+        code: "managed_members_timeout",
+        title: ".NET üye taraması zaman aşımına uğradı",
+        detail: err?.message || String(err),
+      });
+    }
 
     let types = [];
     if (membersEvidenceId) {
@@ -946,12 +1002,19 @@ export class TargetSession {
             source: { kind: "retained-evidence", evidence_id: membersEvidenceId },
             view: { kind: "managed-members", collection: "types", offset: 0, limit: 250 },
           },
-          60_000,
+          30_000,
         );
         const page = unwrapReaData(pageRes) || {};
         types = extractViewRows(page);
       } catch {
         types = [];
+      }
+    }
+
+    if (types.length === 0) {
+      const peInfo = await inspectPeBinary(detected.path);
+      if (peInfo?.ok && peInfo.explorerProcedures.length > 0) {
+        types = peInfo.explorerProcedures.map((p) => ({ name: p.name, full_name: p.name }));
       }
     }
 
@@ -963,6 +1026,7 @@ export class TargetSession {
       runtimeHint: detected.runtimeHint || ".NET / CLR",
       artifactSummary: artInfo,
       membersSummary: memInfo,
+      warnings,
       membersEvidenceId,
       types,
       warnings: [],
