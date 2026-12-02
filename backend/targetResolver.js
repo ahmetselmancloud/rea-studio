@@ -1026,8 +1026,29 @@ export class TargetSession {
       { path: detected.path, provider_id: "ghidra" },
       300_000,
     );
-    const overviewRes = await this.rea.callTool(settings, "binary_overview", {}, 120_000);
-    const overview = unwrapReaData(overviewRes) || {};
+    let overview = {};
+    try {
+      const overviewRes = await this.rea.callTool(settings, "binary_overview", {}, 180_000);
+      overview = unwrapReaData(overviewRes) || {};
+    } catch (ovErr) {
+      warnings.push({
+        severity: "warning",
+        code: "ghidra_overview_timeout",
+        title: "Ghidra tam özeti zaman aşımına uğradı (hedef yine de açıldı)",
+        detail: `${ovErr?.message || String(ovErr)} — Paketlenmiş/korumalı veya büyük .exe dosyalarında Ghidra tam analizi uzun sürebilir; hedef temel modda açıldı.`,
+      });
+      try {
+        const layoutRes = await this.rea.callTool(
+          settings,
+          "inspect_binary_layout",
+          { path: detected.path },
+          20_000,
+        );
+        overview = unwrapReaData(layoutRes) || {};
+      } catch {
+        overview = {};
+      }
+    }
 
     let sampleProcedures = [];
     try {

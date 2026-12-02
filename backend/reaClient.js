@@ -194,7 +194,11 @@ export class ReaClientManager {
     this.onLog(`[REA ->] ${name}(${JSON.stringify(args).slice(0, 180)})`);
     const result = await client.callTool(
       { name, arguments: args },
-      { timeout: timeoutMs },
+      {
+        timeout: timeoutMs,
+        resetTimeoutOnProgress: true,
+        maxTotalTimeout: Math.max(timeoutMs * 2, 600_000),
+      },
     );
     const parsed = this.parseToolResult(result);
     return parsed;
