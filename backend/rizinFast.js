@@ -269,13 +269,21 @@ export async function disassembleWithRizin({
   const bin = resolveRizinBinary(rizinPath);
   if (!bin) throw new Error("Rizin bulunamadı.");
 
-  const { stdout, stderr, timedOut } = await runRizin(
+  let { stdout, stderr, timedOut } = await runRizin(
     bin,
-    ["-q", "-2", "-e", "scr.color=0", "-c", `s ${addr};af;pdf||pd 80`, path.resolve(binaryPath)],
+    ["-q", "-2", "-e", "scr.color=0", "-c", `s ${addr};af;pdf`, path.resolve(binaryPath)],
     { timeoutMs },
   );
   if (timedOut) throw new Error("Rizin disassembly zaman aşımına uğradı.");
-  const assembly = stdout.trim();
+  let assembly = stdout.trim();
+  if (!assembly) {
+    const fallback = await runRizin(
+      bin,
+      ["-q", "-2", "-e", "scr.color=0", "-c", `s ${addr};pd 80`, path.resolve(binaryPath)],
+      { timeoutMs },
+    );
+    assembly = (fallback.stdout || "").trim();
+  }
   if (!assembly) {
     throw new Error(`Disassembly üretilemedi: ${stderr.slice(0, 200)}`);
   }
