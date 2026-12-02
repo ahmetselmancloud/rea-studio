@@ -6,6 +6,7 @@ import {
   readDirectoryTextFile,
 } from "./codeExtractor.js";
 import { decompileTargetedWithGhidra } from "./ghidraTargeted.js";
+import { searchBinaryStrings } from "./peInspector.js";
 import { disassembleWithRizin, resolveRizinBinary } from "./rizinFast.js";
 import { InvestigationMemory } from "./investigationMemory.js";
 import {
@@ -1607,14 +1608,26 @@ export class AgentOrchestrator {
           const pool = target.procedures?.length
             ? target.procedures
             : target.peInfo?.explorerProcedures || [];
-          const matches = pool
+          let matches = pool
             .filter((p) => {
               const label = typeof p === "string" ? p : p?.name || p?.value || "";
               return !needle || label.toLowerCase().includes(needle);
             })
             .slice(0, 60);
+          let note = "";
+          if (matches.length === 0 && pool.length > 0) {
+            // Stripped C++ ikililerinde fonksiyon adları fcn.0x... şeklindedir;
+            // isim eşleşmezse en büyük iç fonksiyonları adresleriyle ver.
+            matches = pool
+              .filter((p) => typeof p === "object" && !p.external)
+              .sort((a, b) => (b.size || 0) - (a.size || 0))
+              .slice(0, 30);
+            note =
+              "Bu binary stripped (sembol adları silinmiş); isim eşleşmediği için en büyük iç fonksiyonlar adresleriyle (0x...) döndürüldü. decompile_function(address) ile doğrudan inceleyebilirsin.";
+          }
           return {
             source: target.rizinReady ? "rizin-fast" : "pe-fast",
+            ...(note ? { note } : {}),
             matches,
             total: matches.length,
           };
@@ -1632,16 +1645,13 @@ export class AgentOrchestrator {
         return d;
       }
       if (toolName === "search_strings") {
-        if (useLocalNative) {
-          const needle = String(args.pattern || "").toLowerCase();
-          const strings = target.peInfo?.strings || [];
-          const matches = strings
-            .filter((s) => !needle || String(s).toLowerCase().includes(needle))
-            .slice(0, 60);
+        if (useLocalNative && target.path) {
+          const res = await searchBinaryStrings(target.path, args.pattern || "", { limit: 60 });
           return {
-            source: "pe-fast",
-            matches,
-            total: matches.length,
+            source: "pe-binary-scan",
+            pattern: args.pattern || "",
+            matches: res.matches || [],
+            total: res.total || 0,
           };
         }
         const res = await this.rea.callTool(settings, "search_strings", {
@@ -1668,14 +1678,19 @@ export class AgentOrchestrator {
               return !needle || label.toLowerCase().includes(needle);
             })
             .slice(0, 30);
-          const strMatches = (target.peInfo?.strings || [])
-            .filter((s) => !needle || String(s).toLowerCase().includes(needle))
-            .slice(0, 30);
+          const scanned = target.path
+            ? await searchBinaryStrings(target.path, args.query || "", { limit: 40 })
+            : { matches: [] };
+          const topInternalFns = pool
+            .filter((p) => typeof p === "object" && !p.external)
+            .sort((a, b) => (b.size || 0) - (a.size || 0))
+            .slice(0, 15);
           return {
             source: target.rizinReady ? "rizin-pe-local" : "pe-local",
             query: args.query,
             matching_functions: procMatches,
-            matching_strings: strMatches,
+            top_internal_functions: topInternalFns,
+            matching_strings: scanned.matches || [],
             imported_dlls: target.peInfo?.importedDlls || [],
             sections: target.peInfo?.sections || [],
           };
