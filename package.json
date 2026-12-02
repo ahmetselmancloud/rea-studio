@@ -3,7 +3,7 @@
   "productName": "REA Studio",
   "version": "1.2.0",
   "license": "MIT",
-  "description": "Windows desktop reverse-engineering and feature analysis studio powered by REA (Reverse Engineer Anything) with local GGUF and OpenAI-compatible Cloud/Proxy LLM support",
+  "description": "Windows desktop reverse-engineering, Clean Room & Rebuild studio with 3-tier fast analysis (PE/Rizin/Ghidra), REA MCP, and local GGUF / Cloud API / CLI LLM support",
   "main": "electron/main.js",
   "type": "module",
   "scripts": {

@@ -5,7 +5,7 @@
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white" alt="Node.js 20+" />
   <img src="https://img.shields.io/badge/module%20system-ESM-F7DF1E?logo=javascript&logoColor=black" alt="ESM" />
   <img src="https://img.shields.io/badge/MCP-rea--agents-8A2BE2" alt="MCP: rea-agents" />
-  <img src="https://img.shields.io/badge/tests-157%20automated-brightgreen" alt="157 automated tests" />
+  <img src="https://img.shields.io/badge/tests-158%20automated-brightgreen" alt="158 automated tests" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT" />
 </p>
 
@@ -60,9 +60,12 @@ REA Studio is built with:
 
 ## Key Features
 
-- **Instant-Open PE32/PE32+ & Lazy Ghidra**: Windows `.exe`/`.dll` targets open in milliseconds (sections, entropy/packing detection, Imports/Exports, strings, PE resources) without blocking on Ghidra; trigger full Ghidra deep analysis on demand.
+- **3-Tier Fast Deep Analysis (`PE < 1s → Rizin 3–8s → Targeted Ghidra`)**: Windows `.exe`/`.dll` targets open in milliseconds (sections, entropy/packing detection, Imports/Exports, strings, PE resources); one-click **Fast Deep Analysis** runs C-based **Rizin (`aa;aac`)** with persistent SHA-256 disk caching (instant on 2nd open) and falls back to `MAXMEM=6G` targeted Ghidra when needed.
+- **Simple & Advanced UI Modes**: Opens in a calm, clutter-free **Simple** 2-column layout with a collapsible *Advanced Settings* drawer; switch to **Advanced** in one click for the full 3-column workbench (Code Basket, Evidence Ledger, Observations, Conflicts, Logs, Health).
+- **Timeout-Proof Target Openers**: Large Electron (`app.asar`), `.NET`/Unity Managed, and Android APK targets gracefully fall back to fast local readers instead of failing on heavy static analysis timeouts.
 - **Clean Room & Deep Modes**: Toggle between **Clean Room** (blocks source/decompile tools; relies strictly on observed UI, screenshots, and notes) and **Deep** (full binary/code inspection).
 - **Rebuild Studio (`Study → Spec → Build`)**: Generate a structured `SPEC.md` from collected evidence and scaffold/build a clean original project using your connected coding CLI (`Claude Code`, `OpenCode`, `Codex`, `Gemini`).
+- **Live Model Picker ("Fetch Models")**: Fetch available models live from `/v1/models` (OpenAI, OpenRouter, DeepSeek, Groq, Gemini, LM Studio, Ollama, Local Proxies) or `opencode models` and pick from a dropdown.
 - **Persistent project store**: SQLite with FTS5 full-text search keeps every project, artifact, and note searchable across sessions.
 - **Evidence verification gate**: Claims must be backed by recorded evidence before they are accepted.
 - **Claim conflict detection**: Contradictory claims are flagged so they can be reviewed and resolved.
