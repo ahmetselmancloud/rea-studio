@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.2.0-blue" alt="Version 1.2.0" />
+  <img src="https://img.shields.io/badge/version-1.3.0-blue" alt="Version 1.3.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows&logoColor=white" alt="Platform: Windows x64" />
   <img src="https://img.shields.io/badge/Electron-35-47848F?logo=electron&logoColor=white" alt="Electron 35" />
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white" alt="Node.js 20+" />
   <img src="https://img.shields.io/badge/module%20system-ESM-F7DF1E?logo=javascript&logoColor=black" alt="ESM" />
   <img src="https://img.shields.io/badge/MCP-rea--agents-8A2BE2" alt="MCP: rea-agents" />
-  <img src="https://img.shields.io/badge/tests-158%20automated-brightgreen" alt="158 automated tests" />
+  <img src="https://img.shields.io/badge/tests-160%20automated-brightgreen" alt="160 automated tests" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT" />
 </p>
 
@@ -60,6 +60,7 @@ REA Studio is built with:
 
 ## Key Features
 
+- **Investigation Plan & Module Sub-Chats**: Break large applications into a persistent 5–7 module checklist (automatically skipping excluded modules like billing/licensing); run each module in its own clean sub-chat tab one by one or via sequential **Autopilot**.
 - **3-Tier Fast Deep Analysis (`PE < 1s → Rizin 3–8s → Targeted Ghidra`)**: Windows `.exe`/`.dll` targets open in milliseconds (sections, entropy/packing detection, Imports/Exports, strings, PE resources); one-click **Fast Deep Analysis** runs C-based **Rizin (`aa;aac`)** with persistent SHA-256 disk caching (instant on 2nd open) and falls back to `MAXMEM=6G` targeted Ghidra when needed.
 - **Simple & Advanced UI Modes**: Opens in a calm, clutter-free **Simple** 2-column layout with a collapsible *Advanced Settings* drawer; switch to **Advanced** in one click for the full 3-column workbench (Code Basket, Evidence Ledger, Observations, Conflicts, Logs, Health).
 - **Timeout-Proof Target Openers**: Large Electron (`app.asar`), `.NET`/Unity Managed, and Android APK targets gracefully fall back to fast local readers instead of failing on heavy static analysis timeouts.

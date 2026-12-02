@@ -180,6 +180,31 @@
           <div id="threadTabs" class="thread-tabs"></div>
           <button id="btnThreadAdd" class="thread-add-btn" type="button" title="Yeni sohbet sekmesi" aria-label="Yeni sohbet sekmesi">+</button>
         </div>
+
+        <details id="planDrawer" class="plan-drawer">
+          <summary class="plan-summary">
+            <span class="plan-summary-left">
+              <strong>İnceleme Planı</strong>
+              <span id="planProgressText" class="plan-progress-badge">Plan yok</span>
+            </span>
+            <span class="plan-summary-actions">
+              <button id="btnPlanRunNext" class="btn btn-outline btn-xs" type="button" title="Sıradaki modül için yeni alt sohbet aç ve incele">Sıradakini İncele</button>
+              <button id="btnPlanAutopilot" class="btn btn-primary btn-xs" type="button" title="Bekleyen tüm modülleri kendi alt sohbetlerinde sırayla incele">Otomatik Sırayla</button>
+              <button id="btnPlanStop" class="btn btn-outline btn-xs hidden" type="button">Durdur</button>
+            </span>
+          </summary>
+          <div class="plan-body">
+            <div class="plan-create-row">
+              <input id="planGoalInput" class="text-input" type="text" placeholder="Ana hedefin (örn: Faturalandırma hariç tüm sistemleri modül modül incele)" />
+              <button id="btnGeneratePlan" class="btn btn-secondary btn-xs" type="button">Plan Oluştur</button>
+              <button id="btnClearPlan" class="btn btn-ghost btn-xs" type="button">Temizle</button>
+            </div>
+            <div id="planItemsList" class="plan-items-list">
+              <div class="empty-note">Büyük uygulamaları modül modül takip etmek için yukarıya amacını yazıp <strong>Plan Oluştur</strong>'a tıkla. Her modül kendi alt sohbet sekmesinde açılır.</div>
+            </div>
+          </div>
+        </details>
+
         <div id="chatFeed" class="chat-feed"></div>
         <template id="welcomeTemplate">
           <div class="welcome-card">

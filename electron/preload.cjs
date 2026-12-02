@@ -24,6 +24,12 @@ contextBridge.exposeInMainWorld("reaStudio", {
   startRebuild: (payload) => ipcRenderer.invoke("rebuild:start", payload),
   abortRebuild: () => ipcRenderer.invoke("rebuild:abort"),
 
+  // Investigation Plan (Module Sub-Chats)
+  getPlan: () => ipcRenderer.invoke("plan:get"),
+  generatePlan: (payload) => ipcRenderer.invoke("plan:generate", payload),
+  updatePlanItem: (payload) => ipcRenderer.invoke("plan:update-item", payload),
+  clearPlan: () => ipcRenderer.invoke("plan:clear"),
+
   // Phone (ADB) Targets
   listAdbDevices: () => ipcRenderer.invoke("adb:list-devices"),
   listAdbPackages: (serial, scope) => ipcRenderer.invoke("adb:list-packages", { serial, scope }),

@@ -40,6 +40,7 @@ import {
   writeSpecFile,
 } from "../backend/rebuildEngine.js";
 import { hashFileQuick, resolveRizinBinary } from "../backend/rizinFast.js";
+import { PlanStore, parsePlanJson } from "../backend/investigationPlan.js";
 import { Il2CppIndex } from "../backend/il2cppParser.js";
 import { enrichGhidraC, resolveWindowsCommandShell } from "../backend/ghidraTargeted.js";
 import { extractZipEntryToFile, findZipEntry, listZipEntries, readZipEntryBuffer } from "../backend/zipLite.js";
@@ -3839,6 +3840,42 @@ test("rizinFast hashFileQuick deterministik ve hızlı çalışır", () => {
   assert.equal(h1, h2);
   assert.equal(h1.length, 16);
   assert.equal(typeof resolveRizinBinary, "function");
+});
+
+// ---------------------------------------------------------------------------
+console.log("\n[37] İnceleme Planı ve Modül Alt Sohbetleri (v1.3.0)");
+
+test("parsePlanJson hariç tutulan modülleri skipped işaretler ve PlanStore kalıcı saklar", () => {
+  const items = parsePlanJson(
+    JSON.stringify([
+      { title: "Ağ Motoru", focus: "HTTP indirme", prompt: "HTTP kodlarını incele", skipped: false },
+      { title: "Faturalandırma", focus: "Ödeme ve lisans", prompt: "Ödeme kontrolünü incele", skipped: false },
+    ]),
+    "native",
+    "Faturalandırma hariç tüm sistemleri incele",
+  );
+  assert.equal(items.length, 2);
+  assert.equal(items[0].status, "pending");
+  assert.equal(items[1].status, "skipped");
+
+  const store = new PlanStore({ plansDir: path.join(TMP, "plans") });
+  store.savePlan("proj_demo", { goal: "Test", items });
+  const updated = store.updateItem("proj_demo", "mod_1", { status: "done", threadId: "th_99" });
+  assert.equal(updated.items[0].status, "done");
+  assert.equal(updated.items[0].threadId, "th_99");
+  assert.equal(store.getPlan("proj_demo").items[0].threadId, "th_99");
+});
+
+test("arayüz İnceleme Planı çekmecesini ve alt sohbet düğmelerini bağlar", () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
+  assert.match(htmlSrc, /id="planDrawer"/);
+  assert.match(htmlSrc, /id="btnGeneratePlan"/);
+  assert.match(htmlSrc, /id="btnPlanAutopilot"/);
+
+  const rendererSrc = fs.readFileSync(path.join(ROOT, "ui", "renderer.js"), "utf8");
+  assert.match(rendererSrc, /api\.generatePlan\(/);
+  assert.match(rendererSrc, /api\.updatePlanItem\(/);
+  assert.match(rendererSrc, /runPlanModuleInSubChat/);
 });
 
 // ---------------------------------------------------------------------------

@@ -3966,3 +3966,129 @@ details.settings-drawer .drawer-body {
   border: 1px solid var(--border);
   flex-wrap: wrap;
 }
+
+
+/* ============================================================
+   Investigation Plan & Module Sub-Chats
+   ============================================================ */
+
+details.plan-drawer {
+  margin: 6px 14px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(21, 29, 49, 0.72);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+details.plan-drawer > summary.plan-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  font-size: 12px;
+}
+
+details.plan-drawer > summary.plan-summary::-webkit-details-marker {
+  display: none;
+}
+
+.plan-summary-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-progress-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.plan-summary-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan-body {
+  border-top: 1px solid var(--border);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.plan-create-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.plan-create-row .text-input {
+  flex: 1;
+}
+
+.plan-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.plan-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.plan-item.status-done {
+  border-color: rgba(61, 220, 151, 0.35);
+}
+
+.plan-item.status-running {
+  border-color: rgba(109, 141, 255, 0.55);
+  background: rgba(109, 141, 255, 0.08);
+}
+
+.plan-item.status-skipped {
+  opacity: 0.58;
+}
+
+.plan-item-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.plan-item-title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.plan-item-focus {
+  font-size: 11px;
+  color: var(--text-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plan-item-actions {
+  display: inline-flex;
+  gap: 5px;
+  flex-shrink: 0;
+}

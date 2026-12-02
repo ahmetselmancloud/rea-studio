@@ -3538,3 +3538,231 @@ applyUiMode((() => {
     return "simple";
   }
 })());
+
+// ============================================================
+// İnceleme Planı & Modül Alt Sohbetleri (Sub-Chat Workflow)
+// ============================================================
+const planEls = {
+  drawer: document.getElementById("planDrawer"),
+  progress: document.getElementById("planProgressText"),
+  goalInput: document.getElementById("planGoalInput"),
+  btnGenerate: document.getElementById("btnGeneratePlan"),
+  btnClear: document.getElementById("btnClearPlan"),
+  btnRunNext: document.getElementById("btnPlanRunNext"),
+  btnAutopilot: document.getElementById("btnPlanAutopilot"),
+  btnStop: document.getElementById("btnPlanStop"),
+  list: document.getElementById("planItemsList"),
+};
+
+let activePlan = null;
+let planAutopilotRunning = false;
+let planAutopilotStopRequested = false;
+
+function renderInvestigationPlan(plan) {
+  activePlan = plan || null;
+  if (!planEls.list || !planEls.progress) return;
+
+  const items = Array.isArray(plan?.items) ? plan.items : [];
+  if (items.length === 0) {
+    planEls.progress.textContent = "Plan yok";
+    planEls.list.innerHTML =
+      '<div class="empty-note">Büyük uygulamaları modül modül takip etmek için yukarıya amacını yazıp <strong>Plan Oluştur</strong>\'a tıkla. Her modül kendi alt sohbet sekmesinde açılır.</div>';
+    return;
+  }
+
+  const activeItems = items.filter((i) => i.status !== "skipped");
+  const doneCount = activeItems.filter((i) => i.status === "done").length;
+  planEls.progress.textContent = `${doneCount}/${activeItems.length} tamamlandı`;
+  if (plan?.goal && planEls.goalInput && !planEls.goalInput.value) {
+    planEls.goalInput.value = plan.goal;
+  }
+
+  const icons = { pending: "☐", running: "🔄", done: "✅", skipped: "⏭" };
+  planEls.list.innerHTML = items
+    .map((item, idx) => {
+      const icon = icons[item.status] || "☐";
+      const openBtn = item.threadId
+        ? `<button class="btn btn-ghost btn-xs" type="button" data-plan-open="${escapeHtml(item.threadId)}">Alt Sohbete Git</button>`
+        : "";
+      const runLabel = item.status === "done" ? "Tekrar İncele" : "Alt Sohbette İncele";
+      const runBtn =
+        item.status !== "skipped"
+          ? `<button class="btn btn-outline btn-xs" type="button" data-plan-run="${escapeHtml(item.id)}">${runLabel}</button>`
+          : "";
+      const skipLabel = item.status === "skipped" ? "Dahil Et" : "Atla";
+      return `
+        <div class="plan-item status-${escapeHtml(item.status || "pending")}">
+          <div class="plan-item-info">
+            <div class="plan-item-title">${icon} ${idx + 1}. ${escapeHtml(item.title)}</div>
+            <div class="plan-item-focus">${escapeHtml(item.focus || "")}</div>
+          </div>
+          <div class="plan-item-actions">
+            ${openBtn}
+            ${runBtn}
+            <button class="btn btn-ghost btn-xs" type="button" data-plan-skip="${escapeHtml(item.id)}">${skipLabel}</button>
+          </div>
+        </div>`;
+    })
+    .join("");
+}
+
+async function refreshInvestigationPlan() {
+  try {
+    const res = await api.getPlan();
+    renderInvestigationPlan(res?.plan || null);
+  } catch {
+    // ignore
+  }
+}
+
+async function runPlanModuleInSubChat(itemId) {
+  if (!activePlan || state.busy) return false;
+  const item = (activePlan.items || []).find((i) => i.id === itemId);
+  if (!item) return false;
+
+  const idx = activePlan.items.indexOf(item) + 1;
+  let threadId = item.threadId;
+
+  try {
+    if (threadId) {
+      const switched = await api.setActiveThread({ id: threadId });
+      if (switched?.chatState) {
+        applyThreadState(switched.chatState);
+        await loadChatSnapshot(switched.chatState);
+      } else {
+        threadId = null;
+      }
+    }
+    if (!threadId) {
+      const created = await api.createThread({ title: `📌 ${idx}. ${item.title.slice(0, 26)}` });
+      if (created?.thread?.id) {
+        threadId = created.thread.id;
+        applyThreadState(created.chatState);
+        await loadChatSnapshot(created.chatState);
+      }
+    }
+
+    const updatedRunning = await api.updatePlanItem({
+      itemId: item.id,
+      patch: { status: "running", threadId },
+    });
+    renderInvestigationPlan(updatedRunning?.plan);
+
+    await sendChatMessage(item.prompt);
+
+    const updatedDone = await api.updatePlanItem({
+      itemId: item.id,
+      patch: { status: "done", threadId },
+    });
+    renderInvestigationPlan(updatedDone?.plan);
+    return true;
+  } catch (err) {
+    appendLog(`[PLAN] Modül çalıştırılamadı (${item.title}): ${err?.message || String(err)}`);
+    const reverted = await api.updatePlanItem({
+      itemId: item.id,
+      patch: { status: "pending", threadId },
+    });
+    renderInvestigationPlan(reverted?.plan);
+    return false;
+  }
+}
+
+planEls.btnGenerate?.addEventListener("click", async () => {
+  const goal = planEls.goalInput?.value.trim() || "Uygulamanın tüm temel sistemlerini modül modül incele";
+  planEls.btnGenerate.disabled = true;
+  planEls.btnGenerate.textContent = "Oluşturuluyor…";
+  try {
+    const res = await api.generatePlan({ userGoal: goal });
+    renderInvestigationPlan(res?.plan || null);
+    if (planEls.drawer) planEls.drawer.open = true;
+  } catch (err) {
+    alert(`Plan oluşturulamadı: ${err?.message || String(err)}`);
+  } finally {
+    planEls.btnGenerate.disabled = false;
+    planEls.btnGenerate.textContent = "Plan Oluştur";
+  }
+});
+
+planEls.btnClear?.addEventListener("click", async () => {
+  await api.clearPlan();
+  if (planEls.goalInput) planEls.goalInput.value = "";
+  renderInvestigationPlan(null);
+});
+
+planEls.btnRunNext?.addEventListener("click", async (ev) => {
+  ev.preventDefault();
+  ev.stopPropagation();
+  const next = (activePlan?.items || []).find((i) => i.status === "pending");
+  if (!next) {
+    if (planEls.drawer) planEls.drawer.open = true;
+    return;
+  }
+  await runPlanModuleInSubChat(next.id);
+});
+
+planEls.btnAutopilot?.addEventListener("click", async (ev) => {
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (planAutopilotRunning) return;
+  const pending = (activePlan?.items || []).filter((i) => i.status === "pending");
+  if (pending.length === 0) {
+    if (planEls.drawer) planEls.drawer.open = true;
+    return;
+  }
+  planAutopilotRunning = true;
+  planAutopilotStopRequested = false;
+  planEls.btnAutopilot.classList.add("hidden");
+  planEls.btnStop?.classList.remove("hidden");
+  try {
+    for (const mod of pending) {
+      if (planAutopilotStopRequested) break;
+      const ok = await runPlanModuleInSubChat(mod.id);
+      if (!ok || planAutopilotStopRequested) break;
+    }
+  } finally {
+    planAutopilotRunning = false;
+    planEls.btnAutopilot.classList.remove("hidden");
+    planEls.btnStop?.classList.add("hidden");
+  }
+});
+
+planEls.btnStop?.addEventListener("click", async (ev) => {
+  ev.preventDefault();
+  ev.stopPropagation();
+  planAutopilotStopRequested = true;
+  await api.abortChat();
+});
+
+planEls.list?.addEventListener("click", async (ev) => {
+  const openBtn = ev.target.closest("[data-plan-open]");
+  if (openBtn) {
+    const res = await api.setActiveThread({ id: openBtn.dataset.planOpen });
+    if (res?.chatState) {
+      applyThreadState(res.chatState);
+      await loadChatSnapshot(res.chatState);
+    }
+    return;
+  }
+  const runBtn = ev.target.closest("[data-plan-run]");
+  if (runBtn) {
+    await runPlanModuleInSubChat(runBtn.dataset.planRun);
+    return;
+  }
+  const skipBtn = ev.target.closest("[data-plan-skip]");
+  if (skipBtn) {
+    const item = (activePlan?.items || []).find((i) => i.id === skipBtn.dataset.planSkip);
+    if (!item) return;
+    const nextStatus = item.status === "skipped" ? "pending" : "skipped";
+    const res = await api.updatePlanItem({
+      itemId: item.id,
+      patch: { status: nextStatus, skipped: nextStatus === "skipped" },
+    });
+    renderInvestigationPlan(res?.plan);
+  }
+});
+
+api.onEvent("session:updated", () => {
+  refreshInvestigationPlan();
+});
+
+refreshInvestigationPlan();

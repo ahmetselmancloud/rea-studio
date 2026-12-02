@@ -13,6 +13,7 @@ import {
 import { LlamaManager } from "../backend/llamaManager.js";
 import { listCliModels } from "../backend/cliBridge.js";
 import { buildRebuildSpecPrompt, runRebuildWithCli, writeSpecFile } from "../backend/rebuildEngine.js";
+import { PlanStore, buildDefaultPlan, buildPlanPrompt, parsePlanJson } from "../backend/investigationPlan.js";
 import { ReaClientManager } from "../backend/reaClient.js";
 import { listRunningPcApps, TargetSession, unwrapReaData } from "../backend/targetResolver.js";
 import { callees, normalizeXrefs, referencedStrings } from "../backend/xrefAnalysis.js";
@@ -543,6 +544,65 @@ ipcMain.handle("app:set-analysis-mode", async (_ev, mode) => {
 });
 
 let activeRebuildAbort = null;
+const planStore = new PlanStore();
+
+ipcMain.handle("plan:get", async () => {
+  const project = studioSession.activeProject || studioSession.ensureProject();
+  return { plan: planStore.getPlan(project.id) };
+});
+
+ipcMain.handle("plan:generate", async (_ev, { userGoal = "" } = {}) => {
+  const project = studioSession.activeProject || studioSession.ensureProject();
+  const target = targetSession.activeTarget;
+  const targetKind = target?.kind || "native";
+  const targetSummary = target
+    ? `${target.displayName} (${target.kind}${target.runtimeHint ? ` / ${target.runtimeHint}` : ""})`
+    : "Hedef seçilmedi";
+
+  let items;
+  try {
+    await llamaManager.ensureStarted(currentSettings);
+    const baseUrl = llamaManager.getBaseUrl(currentSettings);
+    const modelId = llamaManager.getModelId(currentSettings);
+    const { systemPrompt, userPrompt } = buildPlanPrompt({ targetSummary, userGoal, targetKind });
+    const res = await orchestrator._callModelStream({
+      baseUrl,
+      modelId,
+      settings: currentSettings,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      tools: [],
+      signal: null,
+      emit: () => {},
+      maxTokens: 1600,
+      temperature: 0.2,
+    });
+    items = parsePlanJson(res?.content || "", targetKind, userGoal);
+  } catch {
+    items = buildDefaultPlan(targetKind, userGoal);
+  }
+
+  const saved = planStore.savePlan(project.id, {
+    goal: String(userGoal || "").trim(),
+    targetName: target?.displayName || "",
+    items,
+  });
+  return { ok: true, plan: saved };
+});
+
+ipcMain.handle("plan:update-item", async (_ev, { itemId, patch = {} } = {}) => {
+  const project = studioSession.activeProject || studioSession.ensureProject();
+  const plan = planStore.updateItem(project.id, itemId, patch);
+  return { ok: Boolean(plan), plan };
+});
+
+ipcMain.handle("plan:clear", async () => {
+  const project = studioSession.activeProject || studioSession.ensureProject();
+  planStore.clearPlan(project.id);
+  return { ok: true, plan: null };
+});
 
 ipcMain.handle("rebuild:generate-spec", async (_ev, { outputDir, userGoal = "", targetStack = "electron" } = {}) => {
   if (!outputDir || !String(outputDir).trim()) {
