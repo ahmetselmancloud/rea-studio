@@ -364,7 +364,8 @@ function renderActiveTarget(target) {
   if (target.totalItems !== undefined) parts.push(`${target.totalItems} öğe`);
   els.activeTargetMeta.textContent = parts.join(" · ");
   renderTargetWarnings(target.warnings || []);
-  const showDeepBtn = target.kind === "native" && target.ghidraStatus !== "ready";
+  const showDeepBtn =
+    target.kind === "native" && target.ghidraStatus !== "ready" && target.ghidraStatus !== "rizin";
   els.targetActionsRow?.classList.toggle("hidden", !showDeepBtn);
   els.explorerSearch.classList.remove("hidden");
   renderExplorerItems();

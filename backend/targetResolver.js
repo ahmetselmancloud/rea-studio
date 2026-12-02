@@ -1209,6 +1209,7 @@ export class TargetSession {
       overview,
       peInfo: peInfo?.ok ? peInfo : null,
       ghidraStatus,
+      reaBinaryOpen: Boolean(openRes),
       procedures: sampleProcedures,
       explorerItems,
       il2cppIndex,
@@ -1240,7 +1241,8 @@ export class TargetSession {
         if (rizinRes?.ok && rizinRes.procedures.length > 0) {
           const peImports = target.peInfo?.explorerProcedures || [];
           target.procedures = [...rizinRes.procedures, ...peImports];
-          target.ghidraStatus = "ready";
+          target.ghidraStatus = "rizin";
+          target.reaBinaryOpen = false;
           target.rizinReady = true;
           target.runtimeHint = `${target.runtimeHint || "Native"} · Rizin (${rizinRes.functionCount} fn${rizinRes.cached ? ", önbellek" : ""})`;
           this.onProgress(
@@ -1288,6 +1290,7 @@ export class TargetSession {
       const merged = [...internalProcs.slice(0, 2500), ...externalProcs.slice(0, 1000)];
       if (merged.length > 0) target.procedures = merged;
       target.ghidraStatus = "ready";
+      target.reaBinaryOpen = true;
       this.onProgress(`Ghidra derin analizi tamamlandı (${target.procedures.length} prosedür).`);
       return target;
     } catch (err) {

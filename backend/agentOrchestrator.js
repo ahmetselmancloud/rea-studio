@@ -1599,15 +1599,22 @@ export class AgentOrchestrator {
     }
 
     if (target.kind === "native") {
+      const useLocalNative = target.reaBinaryOpen === false || (!target.openInfo && (target.peInfo || target.rizinReady));
+
       if (toolName === "search_functions") {
-        if (target.ghidraStatus !== "ready" && target.peInfo) {
+        if (useLocalNative) {
           const needle = String(args.pattern || "").toLowerCase();
-          const matches = target.peInfo.explorerProcedures
-            .filter((p) => !needle || String(p.name || "").toLowerCase().includes(needle))
+          const pool = target.procedures?.length
+            ? target.procedures
+            : target.peInfo?.explorerProcedures || [];
+          const matches = pool
+            .filter((p) => {
+              const label = typeof p === "string" ? p : p?.name || p?.value || "";
+              return !needle || label.toLowerCase().includes(needle);
+            })
             .slice(0, 60);
           return {
-            source: "pe-fast",
-            note: "Ghidra derin analizi henüz çalıştırılmadı; PE Export/Import tablosundan anlık sonuç döndü.",
+            source: target.rizinReady ? "rizin-fast" : "pe-fast",
             matches,
             total: matches.length,
           };
@@ -1625,14 +1632,14 @@ export class AgentOrchestrator {
         return d;
       }
       if (toolName === "search_strings") {
-        if (target.ghidraStatus !== "ready" && target.peInfo) {
+        if (useLocalNative) {
           const needle = String(args.pattern || "").toLowerCase();
-          const matches = target.peInfo.strings
+          const strings = target.peInfo?.strings || [];
+          const matches = strings
             .filter((s) => !needle || String(s).toLowerCase().includes(needle))
             .slice(0, 60);
           return {
             source: "pe-fast",
-            note: "Ghidra derin analizi henüz çalıştırılmadı; PE metin taramasından anlık sonuç döndü.",
             matches,
             total: matches.length,
           };
@@ -1650,6 +1657,29 @@ export class AgentOrchestrator {
         return d;
       }
       if (toolName === "trace_feature") {
+        if (useLocalNative) {
+          const needle = String(args.query || "").toLowerCase();
+          const pool = target.procedures?.length
+            ? target.procedures
+            : target.peInfo?.explorerProcedures || [];
+          const procMatches = pool
+            .filter((p) => {
+              const label = typeof p === "string" ? p : p?.name || p?.value || "";
+              return !needle || label.toLowerCase().includes(needle);
+            })
+            .slice(0, 30);
+          const strMatches = (target.peInfo?.strings || [])
+            .filter((s) => !needle || String(s).toLowerCase().includes(needle))
+            .slice(0, 30);
+          return {
+            source: target.rizinReady ? "rizin-pe-local" : "pe-local",
+            query: args.query,
+            matching_functions: procMatches,
+            matching_strings: strMatches,
+            imported_dlls: target.peInfo?.importedDlls || [],
+            sections: target.peInfo?.sections || [],
+          };
+        }
         const res = await this.rea.callTool(settings, "trace_feature", {
           query: args.query,
           case_sensitive: false,
