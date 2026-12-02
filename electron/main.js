@@ -555,11 +555,26 @@ ipcMain.handle("plan:generate", async (_ev, { userGoal = "" } = {}) => {
   const project = studioSession.activeProject || studioSession.ensureProject();
   const target = targetSession.activeTarget;
   const targetKind = target?.kind || "native";
-  const targetSummary = target
-    ? `${target.displayName} (${target.kind}${target.runtimeHint ? ` / ${target.runtimeHint}` : ""})`
-    : "Hedef seçilmedi";
+  const summaryParts = [];
+  if (target) {
+    summaryParts.push(`${target.displayName} (${target.kind}${target.runtimeHint ? ` / ${target.runtimeHint}` : ""})`);
+    if (target.peInfo?.importedDlls?.length) {
+      summaryParts.push(`DLL'ler: ${target.peInfo.importedDlls.slice(0, 10).join(", ")}`);
+    }
+    if (target.peInfo?.strings?.length) {
+      summaryParts.push(`Örnek metinler: ${target.peInfo.strings.slice(0, 15).join(" | ")}`);
+    }
+    if (target.files?.length) {
+      summaryParts.push(`Örnek dosyalar: ${target.files.slice(0, 15).join(", ")}`);
+    }
+    if (target.classes?.length) {
+      summaryParts.push(`Örnek sınıflar: ${target.classes.slice(0, 15).join(", ")}`);
+    }
+  }
+  const targetSummary = summaryParts.join("\n") || "Hedef seçilmedi";
 
   let items;
+  let source = "llm";
   try {
     await llamaManager.ensureStarted(currentSettings);
     const baseUrl = llamaManager.getBaseUrl(currentSettings);
@@ -579,14 +594,19 @@ ipcMain.handle("plan:generate", async (_ev, { userGoal = "" } = {}) => {
       maxTokens: 1600,
       temperature: 0.2,
     });
-    items = parsePlanJson(res?.content || "", targetKind, userGoal);
-  } catch {
+    const rawContent = res?.content || "";
+    items = parsePlanJson(rawContent, targetKind, userGoal);
+    if (!rawContent.trim()) source = "default";
+  } catch (err) {
+    source = "default";
+    emitToUi("log:line", `[PLAN] Model planı üretilemedi, varsayılan şablon kullanıldı: ${err?.message || err}`);
     items = buildDefaultPlan(targetKind, userGoal);
   }
 
   const saved = planStore.savePlan(project.id, {
     goal: String(userGoal || "").trim(),
     targetName: target?.displayName || "",
+    source,
     items,
   });
   return { ok: true, plan: saved };

@@ -93,46 +93,67 @@ export function buildDefaultPlan(targetKind = "native", userGoal = "") {
 export function parsePlanJson(rawText = "", targetKind = "native", userGoal = "") {
   const fallback = () => buildDefaultPlan(targetKind, userGoal);
   const text = String(rawText ?? "");
+  const excluded = isExcludedGoal(userGoal);
+
+  const normalizeItems = (arr) =>
+    arr
+      .filter((item) => item && typeof item === "object")
+      .filter(
+        (item) =>
+          typeof item.title === "string" &&
+          item.title.trim() &&
+          typeof item.prompt === "string" &&
+          item.prompt.trim(),
+      )
+      .slice(0, 7)
+      .map((item, index) => {
+        const skipped =
+          item.skipped === true || (excluded && EXCLUDE_RE.test(`${item.title} ${item.focus ?? ""}`));
+        return {
+          id: `mod_${index + 1}`,
+          title: item.title.trim(),
+          focus: typeof item.focus === "string" ? item.focus.trim() : "",
+          prompt: item.prompt.trim(),
+          skipped,
+          status: skipped ? "skipped" : "pending",
+          threadId: null,
+          summary: "",
+        };
+      });
+
   const start = text.indexOf("[");
   const end = text.lastIndexOf("]");
-  if (start === -1 || end <= start) return fallback();
-
-  let parsed;
-  try {
-    parsed = JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return fallback();
+  if (start !== -1 && end > start) {
+    try {
+      const parsed = JSON.parse(text.slice(start, end + 1));
+      if (Array.isArray(parsed)) {
+        const items = normalizeItems(parsed);
+        if (items.length > 0) return items;
+      }
+    } catch {
+      // fall through to numbered list parser
+    }
   }
-  if (!Array.isArray(parsed)) return fallback();
 
-  const excluded = isExcludedGoal(userGoal);
-  const valid = parsed
-    .filter((item) => item && typeof item === "object")
-    .filter(
-      (item) =>
-        typeof item.title === "string" &&
-        item.title.trim() &&
-        typeof item.prompt === "string" &&
-        item.prompt.trim(),
-    )
-    .slice(0, 7);
+  // Küçük yerel modeller bazen JSON yerine numaralı liste döner ("1. Başlık: açıklama"); onu da kurtar.
+  const bulletItems = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^\s*(?:\d+[.)]|[-*])\s*\*{0,2}([^:*—–-]{3,60})\*{0,2}\s*[:—–-]\s*(.{8,240})$/.exec(line.trim());
+    if (!m) continue;
+    const title = m[1].trim();
+    const focus = m[2].trim();
+    bulletItems.push({
+      title,
+      focus,
+      prompt: `${title} modülünü incele (${focus}). İlgili metinleri, fonksiyonları ve XREF adreslerini bulup gerçek kodu açıkla.`,
+      skipped: false,
+    });
+  }
+  if (bulletItems.length >= 2) {
+    return normalizeItems(bulletItems);
+  }
 
-  if (valid.length === 0) return fallback();
-
-  return valid.map((item, index) => {
-    const skipped =
-      item.skipped === true || (excluded && EXCLUDE_RE.test(`${item.title} ${item.focus ?? ""}`));
-    return {
-      id: `mod_${index + 1}`,
-      title: item.title.trim(),
-      focus: typeof item.focus === "string" ? item.focus.trim() : "",
-      prompt: item.prompt.trim(),
-      skipped,
-      status: skipped ? "skipped" : "pending",
-      threadId: null,
-      summary: "",
-    };
-  });
+  return fallback();
 }
 
 export class PlanStore {
