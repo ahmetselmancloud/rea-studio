@@ -467,7 +467,7 @@
             <label>Model Çalışma Modu</label>
             <select id="setEngineMode" class="select-input">
               <option value="embedded">Dahili Motor (llama-server — yerel GGUF)</option>
-              <option value="external">Harici Sunucu (OpenAI uyumlu: LM Studio, llama.cpp...)</option>
+              <option value="external">Harici Sunucu / Bulut API (LM Studio, OpenAI, OpenRouter, DeepSeek, Proxy...)</option>
             </select>
           </div>
 
@@ -477,10 +477,35 @@
             <div class="form-hint">Dahili motor bu dosyayı yükler; üstteki model adı buradan güncellenir.</div>
           </div>
 
+          <div class="form-group" id="groupExternalPreset">
+            <label for="setExternalProviderPreset">Sağlayıcı Önayarları</label>
+            <select id="setExternalProviderPreset" class="select-input">
+              <option value="custom">Özel / Custom</option>
+              <option value="lmstudio">LM Studio (Yerel)</option>
+              <option value="ollama">Ollama (Yerel)</option>
+              <option value="openai">OpenAI API</option>
+              <option value="openrouter">OpenRouter API</option>
+              <option value="deepseek">DeepSeek API</option>
+              <option value="groq">Groq API</option>
+              <option value="gemini">Google Gemini (OpenAI API)</option>
+              <option value="local-proxy">Yerel Proxy (CLIProxyAPI / LiteLLM — Abonelik Köprüsü)</option>
+            </select>
+            <div class="form-hint">Hazır sağlayıcı seçildiğinde URL ve uyumluluk ayarları otomatik doldurulur.</div>
+          </div>
+
           <div class="form-group" id="groupExternalModel">
             <label>Harici Model Adı</label>
             <input id="setExternalModelName" class="text-input" type="text" placeholder="Boş bırakılırsa sunucudaki ilk model kullanılır" />
-            <div class="form-hint">Sunucunun <code>/v1/models</code> listesindeki model kimliği. Boşsa otomatik seçilir.</div>
+            <div class="form-hint">Sunucunun <code>/v1/models</code> listesindeki model kimliği (örn. <code>gpt-4.1-mini</code>, <code>deepseek-chat</code>). Boşsa otomatik seçilir.</div>
+          </div>
+
+          <div class="form-group" id="groupExternalApiKey">
+            <label for="setExternalApiKey">API Anahtarı (Opsiyonel)</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input id="setExternalApiKey" class="text-input" type="password" autocomplete="off" placeholder="sk-... (yerel sunucularda boş bırakılabilir)" style="flex:1;" />
+              <button id="btnToggleApiKey" class="btn btn-outline btn-xs" type="button">Göster</button>
+            </div>
+            <div class="form-hint">Bulut API'leri için <code>Authorization: Bearer</code> anahtarı. Yalnızca bu cihazda saklanır; LM Studio/Ollama'da boş bırakılabilir.</div>
           </div>
 
           <div class="form-row">
@@ -493,14 +518,22 @@
                 <option value="32768">32768</option>
               </select>
             </div>
-            <div class="form-group">
+            <div class="form-group" id="groupExternalUrl">
               <label>Harici Sunucu URL (External Modu)</label>
               <input id="setExternalUrl" class="text-input" type="text" placeholder="http://127.0.0.1:1234/v1" />
               <div class="form-hint">
-                Yerel sunucular (LM Studio, llama.cpp, <code>llama-server</code>) genelde <code>http://</code> kullanır.
-                <code>https://</code> yazarsan <strong>EPROTO / TLS handshake</strong> hatası alırsın.
+                Yerel sunucular (LM Studio, Ollama, CLIProxy) genelde <code>http://</code>, bulut API'leri <code>https://</code> kullanır.
               </div>
             </div>
+          </div>
+
+          <div class="form-group" id="groupExternalThinkingMode">
+            <label for="setExternalThinkingMode">Düşünme Parametresi (<code>chat_template_kwargs</code>)</label>
+            <select id="setExternalThinkingMode" class="select-input">
+              <option value="auto">Otomatik (Yerel sunucuda açık, bulut API'de kapalı)</option>
+              <option value="on">Her zaman gönder (llama.cpp / LM Studio)</option>
+              <option value="off">Gönderme (OpenAI / Groq / Gemini / OpenRouter uyumlu)</option>
+            </select>
           </div>
         </div>
 

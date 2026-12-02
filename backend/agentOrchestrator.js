@@ -7,7 +7,13 @@ import {
 } from "./codeExtractor.js";
 import { decompileTargetedWithGhidra } from "./ghidraTargeted.js";
 import { InvestigationMemory } from "./investigationMemory.js";
-import { describeFetchFailure, fetchWithLocalHttpFallback } from "./llamaManager.js";
+import {
+  buildExternalHeaders,
+  describeFetchFailure,
+  fetchWithLocalHttpFallback,
+  isLocalBaseUrl,
+  shouldSendThinkingParam,
+} from "./llamaManager.js";
 import {
   buildEvidencePrompt,
   rankTypeCandidates,
@@ -1708,15 +1714,19 @@ export class AgentOrchestrator {
       temperature:
         temperature ?? (settings.enableThinking ? 0.75 : 0.35),
       top_p: 0.9,
-      repeat_penalty: 1.12,
       presence_penalty: 0.2,
       max_tokens:
         maxTokens ||
         Math.max(1536, Math.min(4096, Math.floor(Number(settings.contextSize || 24576) * 0.22))),
-      chat_template_kwargs: {
-        enable_thinking: Boolean(settings.enableThinking),
-      },
     };
+    if (settings.engineMode !== "external" || isLocalBaseUrl(baseUrl)) {
+      body.repeat_penalty = 1.12;
+    }
+    if (shouldSendThinkingParam(settings, baseUrl)) {
+      body.chat_template_kwargs = {
+        enable_thinking: Boolean(settings.enableThinking),
+      };
+    }
     if (tools && tools.length > 0) {
       body.tools = tools;
       body.tool_choice = "auto";
@@ -1728,7 +1738,7 @@ export class AgentOrchestrator {
           `${baseUrl}/chat/completions`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: buildExternalHeaders(settings, { "Content-Type": "application/json" }),
             body: JSON.stringify(body),
             signal,
           },

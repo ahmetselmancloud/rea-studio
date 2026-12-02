@@ -95,6 +95,18 @@ export function discoverLocalModels() {
   return found;
 }
 
+export const EXTERNAL_PROVIDER_PRESETS = [
+  { id: "custom", label: "Özel / Custom", baseUrl: "", exampleModel: "", thinkingParam: "auto" },
+  { id: "lmstudio", label: "LM Studio (Yerel)", baseUrl: "http://127.0.0.1:1234/v1", exampleModel: "", thinkingParam: "auto" },
+  { id: "ollama", label: "Ollama (Yerel)", baseUrl: "http://127.0.0.1:11434/v1", exampleModel: "llama3.1:8b", thinkingParam: "auto" },
+  { id: "openai", label: "OpenAI API", baseUrl: "https://api.openai.com/v1", exampleModel: "gpt-4.1-mini", thinkingParam: "off" },
+  { id: "openrouter", label: "OpenRouter API", baseUrl: "https://openrouter.ai/api/v1", exampleModel: "deepseek/deepseek-chat-v3-0324", thinkingParam: "off" },
+  { id: "deepseek", label: "DeepSeek API", baseUrl: "https://api.deepseek.com/v1", exampleModel: "deepseek-chat", thinkingParam: "off" },
+  { id: "groq", label: "Groq API", baseUrl: "https://api.groq.com/openai/v1", exampleModel: "llama-3.3-70b-versatile", thinkingParam: "off" },
+  { id: "gemini", label: "Google Gemini (OpenAI API)", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", exampleModel: "gemini-2.5-flash", thinkingParam: "off" },
+  { id: "local-proxy", label: "Yerel Proxy (CLIProxyAPI / LiteLLM)", baseUrl: "http://127.0.0.1:8317/v1", exampleModel: "", thinkingParam: "off" },
+];
+
 export function detectEnvironmentDefaults() {
   const home = os.homedir();
   const backendsDir = path.join(home, ".lmstudio", "extensions", "backends");
@@ -162,9 +174,12 @@ export function detectEnvironmentDefaults() {
 
   return {
     engineMode: "embedded", // "embedded" | "external"
+    externalProviderPreset: "custom",
     externalBaseUrl: "http://127.0.0.1:1234/v1",
+    externalApiKey: "",
     // Boş bırakılırsa harici sunucunun /v1/models listesindeki ilk model kullanılır.
     externalModelName: "",
+    externalSendThinkingParam: "auto", // "auto" | "on" | "off"
     embeddedPort: 18432,
     contextSize: 24576,
     profiles: {

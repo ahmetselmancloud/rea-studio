@@ -180,10 +180,18 @@ const els = {
   setEngineMode: document.getElementById("setEngineMode"),
   setModelPath: document.getElementById("setModelPath"),
   setContextSize: document.getElementById("setContextSize"),
+  setExternalProviderPreset: document.getElementById("setExternalProviderPreset"),
   setExternalUrl: document.getElementById("setExternalUrl"),
+  setExternalApiKey: document.getElementById("setExternalApiKey"),
+  btnToggleApiKey: document.getElementById("btnToggleApiKey"),
   setExternalModelName: document.getElementById("setExternalModelName"),
+  setExternalThinkingMode: document.getElementById("setExternalThinkingMode"),
   groupModelSelect: document.getElementById("groupModelSelect"),
+  groupExternalPreset: document.getElementById("groupExternalPreset"),
   groupExternalModel: document.getElementById("groupExternalModel"),
+  groupExternalApiKey: document.getElementById("groupExternalApiKey"),
+  groupExternalUrl: document.getElementById("groupExternalUrl"),
+  groupExternalThinkingMode: document.getElementById("groupExternalThinkingMode"),
   setAdbPath: document.getElementById("setAdbPath"),
   setGhidraDir: document.getElementById("setGhidraDir"),
   setJavaHome: document.getElementById("setJavaHome"),
@@ -2715,21 +2723,67 @@ function setSelectValueIncludingCustom(select, value, suffix = " (mevcut)") {
   select.value = text;
 }
 
+const PROVIDER_PRESETS = {
+  custom: { baseUrl: "", exampleModel: "", thinkingParam: "auto" },
+  lmstudio: { baseUrl: "http://127.0.0.1:1234/v1", exampleModel: "", thinkingParam: "auto" },
+  ollama: { baseUrl: "http://127.0.0.1:11434/v1", exampleModel: "qwen2.5-coder:14b", thinkingParam: "auto" },
+  openai: { baseUrl: "https://api.openai.com/v1", exampleModel: "gpt-4.1-mini", thinkingParam: "off" },
+  openrouter: { baseUrl: "https://openrouter.ai/api/v1", exampleModel: "deepseek/deepseek-chat-v3-0324", thinkingParam: "off" },
+  deepseek: { baseUrl: "https://api.deepseek.com/v1", exampleModel: "deepseek-chat", thinkingParam: "off" },
+  groq: { baseUrl: "https://api.groq.com/openai/v1", exampleModel: "llama-3.3-70b-versatile", thinkingParam: "off" },
+  gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", exampleModel: "gemini-2.5-flash", thinkingParam: "off" },
+  "local-proxy": { baseUrl: "http://127.0.0.1:8317/v1", exampleModel: "", thinkingParam: "off" },
+};
+
 function syncEngineModeFields() {
   const external = els.setEngineMode.value === "external";
   els.groupModelSelect?.classList.toggle("hidden", external);
+  els.groupExternalPreset?.classList.toggle("hidden", !external);
   els.groupExternalModel?.classList.toggle("hidden", !external);
+  els.groupExternalApiKey?.classList.toggle("hidden", !external);
+  els.groupExternalUrl?.classList.toggle("hidden", !external);
+  els.groupExternalThinkingMode?.classList.toggle("hidden", !external);
 }
 
 els.setEngineMode.addEventListener("change", syncEngineModeFields);
+
+els.setExternalProviderPreset?.addEventListener("change", (event) => {
+  const preset = PROVIDER_PRESETS[event.target.value];
+  if (!preset) return;
+  if (preset.baseUrl) els.setExternalUrl.value = preset.baseUrl;
+  els.setExternalModelName.placeholder = preset.exampleModel
+    ? `Örnek: ${preset.exampleModel}`
+    : "Boş bırakılırsa sunucudaki ilk model kullanılır";
+  if (els.setExternalThinkingMode) {
+    els.setExternalThinkingMode.value = preset.thinkingParam || "auto";
+  }
+});
+
+els.btnToggleApiKey?.addEventListener("click", () => {
+  if (!els.setExternalApiKey) return;
+  const isHidden = els.setExternalApiKey.type === "password";
+  els.setExternalApiKey.type = isHidden ? "text" : "password";
+  els.btnToggleApiKey.textContent = isHidden ? "Gizle" : "Göster";
+});
 
 els.btnSettings.addEventListener("click", () => {
   const s = state.settings;
   if (!s) return;
   els.setEngineMode.value = s.engineMode || "embedded";
+  if (els.setExternalProviderPreset) {
+    els.setExternalProviderPreset.value = s.externalProviderPreset || "custom";
+  }
   setSelectValueIncludingCustom(els.setContextSize, s.contextSize || 24576);
   els.setExternalUrl.value = s.externalBaseUrl || "";
+  if (els.setExternalApiKey) {
+    els.setExternalApiKey.value = s.externalApiKey || "";
+    els.setExternalApiKey.type = "password";
+    if (els.btnToggleApiKey) els.btnToggleApiKey.textContent = "Göster";
+  }
   els.setExternalModelName.value = s.externalModelName || "";
+  if (els.setExternalThinkingMode) {
+    els.setExternalThinkingMode.value = s.externalSendThinkingParam || "auto";
+  }
   els.setAdbPath.value = s.adbPath || "";
   els.setGhidraDir.value = s.ghidraInstallDir || "";
   els.setJavaHome.value = s.javaHome || "";
@@ -2760,10 +2814,13 @@ els.btnCloseSettings.addEventListener("click", () => {
 els.btnSaveSettings.addEventListener("click", async () => {
   const updated = await api.saveSettings({
     engineMode: els.setEngineMode.value,
+    externalProviderPreset: els.setExternalProviderPreset?.value || "custom",
     modelPath: els.setModelPath.value,
     contextSize: Number(els.setContextSize.value),
     externalBaseUrl: els.setExternalUrl.value.trim(),
+    externalApiKey: els.setExternalApiKey?.value.trim() || "",
     externalModelName: els.setExternalModelName.value.trim(),
+    externalSendThinkingParam: els.setExternalThinkingMode?.value || "auto",
     adbPath: els.setAdbPath.value.trim(),
     ghidraInstallDir: els.setGhidraDir.value.trim(),
     javaHome: els.setJavaHome.value.trim(),

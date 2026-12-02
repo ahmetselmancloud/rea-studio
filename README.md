@@ -1,19 +1,95 @@
-# REA Studio
+<p align="center">
+  <img src="https://img.shields.io/badge/version-1.1.0-blue" alt="Version 1.1.0" />
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows&logoColor=white" alt="Platform: Windows x64" />
+  <img src="https://img.shields.io/badge/Electron-35-47848F?logo=electron&logoColor=white" alt="Electron 35" />
+  <img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white" alt="Node.js 20+" />
+  <img src="https://img.shields.io/badge/module%20system-ESM-F7DF1E?logo=javascript&logoColor=black" alt="ESM" />
+  <img src="https://img.shields.io/badge/MCP-rea--agents-8A2BE2" alt="MCP: rea-agents" />
+  <img src="https://img.shields.io/badge/tests-148%20automated-brightgreen" alt="148 automated tests" />
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT" />
+</p>
 
-Yerel GGUF modelini (veya OpenAI uyumlu harici bir sunucuyu) ve **REA (Reverse Engineer Anything)** motorunu tek bir masaüstü uygulamasında birleştiren PC ve Android tersine mühendislik / özellik inceleme stüdyosu.
+<h1 align="center">REA Studio</h1>
 
-## Kurulum
+<p align="center">
+  <strong>A Windows desktop studio for reverse-engineering and feature analysis of PC and Android applications, with evidence-verified, LLM-assisted investigation.</strong>
+</p>
 
-### Gereksinimler
-- **Node.js 20+** (yerleşik `node:sqlite` ve ESM desteği)
-- **Windows 10/11** (x64)
-- **Opsiyonel harici araçlar** (uygulama içindeki *Ayarlar* panelinden yapılandırılabilir):
-  - Yerel model için `llama-server.exe` + `.gguf` model dosyası veya OpenAI uyumlu harici sunucu (örn. LM Studio, Ollama)
-  - Android incelemesi için Android Platform Tools (`adb.exe`) ve `jadx-headless-mcp`
-  - Native / IL2CPP decompile için **Ghidra** ve **JDK 21**
-  - Ekran görüntüsü OCR için **Tesseract OCR**
+<p align="center">
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#llm-backends">LLM Backends</a> •
+  <a href="#supported-targets">Targets</a> •
+  <a href="#key-features">Features</a> •
+  <a href="#security--privacy">Security</a> •
+  <a href="#development">Development</a> •
+  <a href="#roadmap">Roadmap</a>
+</p>
 
-### Geliştirme Ortamında Çalıştırma
+---
+
+## Overview
+
+REA Studio is an Electron-based workbench for analyzing how software works. It combines binary and package inspection, runtime process inspection, Android device tooling, and LLM assistance into a single project-oriented environment. Every conclusion is tied to recorded evidence, and a verification gate and claim conflict detection help keep analysis grounded.
+
+REA Studio is built with:
+
+- **Electron 35** for the desktop shell
+- **Node.js 20+** running ESM modules (`node:sqlite`)
+- **`rea-agents`** as its MCP (Model Context Protocol) agent layer
+- **SQLite with FTS5** for persistent project storage
+
+## Supported Targets
+
+### PC
+
+| Target | Analysis Approach |
+|---|---|
+| `.exe` / `.dll` | Static inspection and targeted decompilation |
+| Electron apps (`app.asar` / JavaScript) | Archive extraction and JS source inspection |
+| Unity `.NET` assemblies (`Assembly-CSharp.dll`) | Managed assembly analysis |
+| Go / Rust / C / C++ binaries | Targeted Ghidra decompilation |
+| Running processes | Live Windows process & window inspection |
+
+### Android (via ADB)
+
+- Package browser for installed applications
+- Foreground app capture
+- APK pull from connected USB debugging devices
+- Unity IL2CPP, React Native Hermes, and DEX analysis
+- JADX decompilation to Java and Smali
+
+## Key Features
+
+- **Persistent project store**: SQLite with FTS5 full-text search keeps every project, artifact, and note searchable across sessions.
+- **Evidence verification gate**: Claims must be backed by recorded evidence before they are accepted.
+- **Claim conflict detection**: Contradictory claims are flagged so they can be reviewed and resolved.
+- **Observation notebook**: Capture structured observations and link them to findings.
+- **Question tracker**: Track open investigation questions through to resolution.
+- **Screenshot annotation and OCR**: Annotate captures and extract text with Tesseract OCR.
+- **Code Basket export**: Collect snippets and findings into a single Markdown export.
+
+## LLM Backends
+
+REA Studio supports four categories of LLM backends:
+
+| # | Backend | Examples | Notes |
+|---|---|---|---|
+| 1 | **Embedded Local GGUF** | Bundled `llama-server` | GPU-accelerated; VRAM is cleaned up automatically on exit |
+| 2 | **Local OpenAI-Compatible Servers** | LM Studio, Ollama, `llama.cpp`, vLLM | Point REA Studio at a local `http://` endpoint |
+| 3 | **Cloud OpenAI-Compatible APIs** | OpenAI, OpenRouter, DeepSeek, Groq, Google Gemini (OpenAI endpoint) | Built-in Provider Presets, `Authorization: Bearer` API key auth, and automatic `chat_template_kwargs` compatibility |
+| 4 | **Local Subscription Proxies** | CLIProxyAPI, LiteLLM | Connected through External Server mode (`Local Proxy` preset) |
+
+## Quick Start
+
+### Option A: Prebuilt Windows x64 (Recommended)
+
+1. Download the latest ZIP from the [GitHub Releases page](https://github.com/ahmetselmancloud/rea-studio/releases).
+2. Extract the archive and run `REA Studio.exe`.
+
+### Option B: From Source
+
+Requirements: Windows 10/11 (x64), Node.js 20 or later, and Git.
+
 ```bash
 git clone https://github.com/ahmetselmancloud/rea-studio.git
 cd rea-studio
@@ -21,26 +97,44 @@ npm install
 npm start
 ```
 
-> İsteğe bağlı olarak `config/user-settings.example.json` dosyasını `config/user-settings.json` olarak kopyalayıp araç yollarını düzenleyebilirsiniz (`config/user-settings.json` `.gitignore` içindedir).
+### Configuration
 
-## Testler
-```bash
-npm test
+1. Copy the example settings template (or configure directly in the in-app **Settings** modal):
+
+   ```bash
+   copy config\user-settings.example.json config\user-settings.json
+   ```
+
+2. Edit `config/user-settings.json` to configure your LLM backend, optional Bearer API key, and external tool paths (ADB, Ghidra, JDK 21+, JADX MCP, Tesseract OCR).
+
+> `config/user-settings.json` is gitignored and automatically excluded from packaged releases.
+
+When running the packaged app, persistent data (chats, projects, evidence, exports) is stored in:
+
+```text
+%APPDATA%\REA Studio\workspace
 ```
 
-## Windows Uygulaması Olarak Paketleme
-- `npm run package` → `release/REA Studio-win32-x64/REA Studio.exe` çıktısını üretir.
-- `npm run shortcuts` → Masaüstü, Başlangıç ve Başlat menüsü kısayollarını oluşturur.
-- Paketlenmiş modda sohbetler, projeler, kanıtlar ve dışa aktarımlar `%APPDATA%\REA Studio\workspace` altında saklanır; yeniden paketleme mevcut verilere dokunmaz.
-- Geliştirme modunda veriler proje dizinindeki `workspace/` altında tutulur.
+## Commands
 
-## Desteklenen Hedefler
-- **Bilgisayar (PC):** `.exe`, `.dll`, Electron `app.asar` / JS klasörleri, Unity `.NET` (`Assembly-CSharp.dll`), Go/Rust/C/C++ (Ghidra ile hedefli decompile) veya çalışan açık pencereler.
-- **Telefon (ADB):** USB Hata Ayıklama açık bağlı Android cihazlar — paket listeleme, ekrandaki aktif uygulamayı yakalama, APK çekme, IL2CPP / Hermes / DEX analizi ve JADX ile Java/Smali koduna çevirme.
+| Command | Description |
+|---|---|
+| `npm start` | Launch REA Studio in development mode |
+| `npm test` | Run the automated unit and integration test suite |
+| `npm run package` | Build the portable Windows x64 distributable in `release/` |
+| `npm run shortcuts` | Create Windows Desktop, Start Menu, and Startup shortcuts |
 
-## İpuçları
-- **Derin Düşünme** kapalıyken yanıtlar çok daha hızlı gelir; karmaşık decompile analizlerinde açabilirsiniz.
-- Sağ paneldeki **Kod Sepetim** sekmesinden topladığınız kod bloklarını tek bir `.md` dosyası olarak dışa aktarabilirsiniz (geliştirme modunda `workspace/exports/`, paketlenmiş modda `%APPDATA%\REA Studio\workspace\exports\`).
+## Security & Privacy
 
-## Geliştirme Yol Haritası
-- Ayrıntılı yol haritası: [`docs/ROADMAP.md`](docs/ROADMAP.md)
+- **Local-only API keys**: API keys are stored only on your machine and are never committed or bundled.
+- **Excluded from releases**: `config/user-settings.json` and `workspace/` are excluded from git and packaged builds.
+- **Hardened Electron renderer**: Runs with `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`.
+- **SSRF protection**: The web evidence reader blocks redirect-based SSRF to loopback services.
+
+## Roadmap
+
+Planned features, priorities, and milestones are documented in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## License
+
+REA Studio is released under the [MIT License](LICENSE).

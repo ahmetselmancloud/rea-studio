@@ -75,6 +75,51 @@ export async function fetchWithLocalHttpFallback(url, options = {}, onFallback =
   }
 }
 
+export function isLocalBaseUrl(url) {
+  try {
+    const parsed = new URL(String(url || ""));
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    return (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host === "0.0.0.0" ||
+      host.endsWith(".local") ||
+      host.endsWith(".localhost")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function buildExternalHeaders(settings = {}, extra = {}) {
+  const headers = { ...extra };
+  if (settings?.engineMode === "external") {
+    const apiKey = String(settings.externalApiKey || "").trim();
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+    try {
+      const host = new URL(String(settings.externalBaseUrl || "")).hostname.toLowerCase();
+      if (host === "openrouter.ai" || host.endsWith(".openrouter.ai")) {
+        if (!headers["HTTP-Referer"]) headers["HTTP-Referer"] = "https://github.com/ahmetselmancloud/rea-studio";
+        if (!headers["X-Title"]) headers["X-Title"] = "REA Studio";
+      }
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  return headers;
+}
+
+export function shouldSendThinkingParam(settings = {}, baseUrl = "") {
+  if (settings?.engineMode !== "external") return true;
+  const mode = String(settings.externalSendThinkingParam || "auto").toLowerCase();
+  if (mode === "on") return true;
+  if (mode === "off") return false;
+  return isLocalBaseUrl(baseUrl || settings.externalBaseUrl);
+}
+
 export class LlamaManager {
   constructor(onLog = () => {}, onStatus = () => {}) {
     this.onLog = onLog;
@@ -111,12 +156,14 @@ export class LlamaManager {
 
   async checkHealth(settings) {
     const baseUrl = this.getBaseUrl(settings);
+    const timeoutMs = isLocalBaseUrl(baseUrl) ? 3000 : 8000;
+    const headers = buildExternalHeaders(settings);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetchWithLocalHttpFallback(
         `${baseUrl}/models`,
-        { signal: controller.signal },
+        { signal: controller.signal, headers },
         (from, to) => {
           this.httpsFallbacks.set(from.replace(/\/models$/, ""), to.replace(/\/models$/, ""));
           this.onLog(
@@ -124,7 +171,21 @@ export class LlamaManager {
           );
         },
       );
-      if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+      if (res.status === 401 || res.status === 403) {
+        return {
+          ok: false,
+          status: res.status,
+          error: `API anahtarı geçersiz veya eksik (HTTP ${res.status}). Ayarlar → API Anahtarı alanını kontrol et.`,
+        };
+      }
+      if ((res.status === 404 || res.status === 405) && settings.engineMode === "external") {
+        const explicit = String(settings.externalModelName || "").trim();
+        if (explicit) {
+          this.activeExternalModel = explicit;
+          return { ok: true, models: [explicit] };
+        }
+      }
+      if (!res.ok) return { ok: false, status: res.status, error: `HTTP ${res.status}` };
       const data = await res.json();
       const models = Array.isArray(data?.data) ? data.data.map((m) => m.id) : [];
       if (settings.engineMode === "external" && models[0]) {

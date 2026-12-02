@@ -1,9 +1,9 @@
 {
   "name": "rea-studio",
   "productName": "REA Studio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "MIT",
-  "description": "Yerel GGUF veya harici OpenAI uyumlu model ile REA (Reverse Engineer Anything) tabanlı PC ve Android özellik inceleme stüdyosu",
+  "description": "Windows desktop reverse-engineering and feature analysis studio powered by REA (Reverse Engineer Anything) with local GGUF and OpenAI-compatible Cloud/Proxy LLM support",
   "main": "electron/main.js",
   "type": "module",
   "scripts": {

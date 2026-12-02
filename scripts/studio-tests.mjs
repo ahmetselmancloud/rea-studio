@@ -17,7 +17,15 @@ import {
 } from "../backend/codeExtractor.js";
 import { TargetSession, unwrapReaData } from "../backend/targetResolver.js";
 import { AgentOrchestrator, getToolsForTarget } from "../backend/agentOrchestrator.js";
-import { LlamaManager, fetchWithLocalHttpFallback, isTlsMismatchError, localHttpFallbackUrl } from "../backend/llamaManager.js";
+import {
+  LlamaManager,
+  buildExternalHeaders,
+  fetchWithLocalHttpFallback,
+  isLocalBaseUrl,
+  isTlsMismatchError,
+  localHttpFallbackUrl,
+  shouldSendThinkingParam,
+} from "../backend/llamaManager.js";
 import { Il2CppIndex } from "../backend/il2cppParser.js";
 import { enrichGhidraC, resolveWindowsCommandShell } from "../backend/ghidraTargeted.js";
 import { extractZipEntryToFile, findZipEntry, listZipEntries, readZipEntryBuffer } from "../backend/zipLite.js";
@@ -3539,6 +3547,103 @@ test("kısayol betiği masaüstü, Başlangıç ve Başlat menüsünü hedefler"
   assert.match(src, /REA Studio\.lnk/);
   assert.match(src, /IconLocation/);
   assert.match(src, /WorkingDirectory/);
+});
+
+// ---------------------------------------------------------------------------
+console.log("\n[34] Bulut API & Yerel Proxy Desteği (Bearer, Preset, Thinking)");
+
+await testAsync("harici API anahtarı /models isteğine Authorization: Bearer olarak gider", async () => {
+  let seenAuth = "";
+  const srv = http.createServer((req, res) => {
+    seenAuth = req.headers.authorization || "";
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ data: [{ id: "gpt-4.1-mini" }] }));
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  try {
+    const port = srv.address().port;
+    const mgr = new LlamaManager();
+    const res = await mgr.checkHealth({
+      engineMode: "external",
+      externalBaseUrl: `http://127.0.0.1:${port}/v1`,
+      externalApiKey: "sk-test-12345",
+    });
+    assert.equal(res.ok, true);
+    assert.equal(seenAuth, "Bearer sk-test-12345");
+    assert.deepEqual(res.models, ["gpt-4.1-mini"]);
+  } finally {
+    srv.close();
+  }
+});
+
+await testAsync("401 yanıtında anlaşılır API anahtarı hatası döner, 404'te explicit model ile geçer", async () => {
+  const srv401 = http.createServer((_req, res) => {
+    res.writeHead(401, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: "unauthorized" }));
+  });
+  const srv404 = http.createServer((_req, res) => {
+    res.writeHead(404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: "not found" }));
+  });
+  await new Promise((r) => srv401.listen(0, "127.0.0.1", r));
+  await new Promise((r) => srv404.listen(0, "127.0.0.1", r));
+  try {
+    const mgr = new LlamaManager();
+    const r401 = await mgr.checkHealth({
+      engineMode: "external",
+      externalBaseUrl: `http://127.0.0.1:${srv401.address().port}/v1`,
+      externalApiKey: "bad-key",
+    });
+    assert.equal(r401.ok, false);
+    assert.match(r401.error, /API anahtarı/i);
+
+    const r404 = await mgr.checkHealth({
+      engineMode: "external",
+      externalBaseUrl: `http://127.0.0.1:${srv404.address().port}/v1`,
+      externalModelName: "claude-sonnet-4-6",
+    });
+    assert.equal(r404.ok, true);
+    assert.deepEqual(r404.models, ["claude-sonnet-4-6"]);
+  } finally {
+    srv401.close();
+    srv404.close();
+  }
+});
+
+test("shouldSendThinkingParam ve OpenRouter başlıkları doğru çalışır", () => {
+  assert.equal(isLocalBaseUrl("http://127.0.0.1:1234/v1"), true);
+  assert.equal(isLocalBaseUrl("https://api.openai.com/v1"), false);
+  assert.equal(
+    shouldSendThinkingParam({ engineMode: "external", externalSendThinkingParam: "auto" }, "https://api.openai.com/v1"),
+    false,
+  );
+  assert.equal(
+    shouldSendThinkingParam({ engineMode: "external", externalSendThinkingParam: "auto" }, "http://127.0.0.1:1234/v1"),
+    true,
+  );
+  assert.equal(
+    shouldSendThinkingParam({ engineMode: "external", externalSendThinkingParam: "off" }, "http://127.0.0.1:1234/v1"),
+    false,
+  );
+  const orHeaders = buildExternalHeaders({
+    engineMode: "external",
+    externalBaseUrl: "https://openrouter.ai/api/v1",
+    externalApiKey: "sk-or-test",
+  });
+  assert.equal(orHeaders.Authorization, "Bearer sk-or-test");
+  assert.equal(orHeaders["X-Title"], "REA Studio");
+});
+
+test("arayüz sağlayıcı önayarlarını ve API anahtarı alanını bağlar", () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
+  assert.match(htmlSrc, /id="setExternalProviderPreset"/);
+  assert.match(htmlSrc, /id="setExternalApiKey"/);
+  assert.match(htmlSrc, /id="setExternalThinkingMode"/);
+
+  const rendererSrc = fs.readFileSync(path.join(ROOT, "ui", "renderer.js"), "utf8");
+  assert.match(rendererSrc, /externalApiKey:/);
+  assert.match(rendererSrc, /externalProviderPreset:/);
+  assert.match(rendererSrc, /externalSendThinkingParam:/);
 });
 
 // ---------------------------------------------------------------------------

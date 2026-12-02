@@ -1,7 +1,10 @@
 {
   "engineMode": "external",
+  "externalProviderPreset": "custom",
   "externalBaseUrl": "http://127.0.0.1:1234/v1",
+  "externalApiKey": "",
   "externalModelName": "",
+  "externalSendThinkingParam": "auto",
   "embeddedPort": 18432,
   "contextSize": 24576,
   "gpuLayers": "all",
