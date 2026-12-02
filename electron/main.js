@@ -12,6 +12,7 @@ import {
 } from "../config/defaults.js";
 import { LlamaManager } from "../backend/llamaManager.js";
 import { listCliModels } from "../backend/cliBridge.js";
+import { buildRebuildSpecPrompt, runRebuildWithCli, writeSpecFile } from "../backend/rebuildEngine.js";
 import { ReaClientManager } from "../backend/reaClient.js";
 import { listRunningPcApps, TargetSession, unwrapReaData } from "../backend/targetResolver.js";
 import { callees, normalizeXrefs, referencedStrings } from "../backend/xrefAnalysis.js";
@@ -301,6 +302,7 @@ function summarizeTargetForUi(target) {
     displayName: target.displayName,
     path: target.path,
     runtimeHint: target.runtimeHint,
+    ghidraStatus: target.ghidraStatus || null,
     warnings: target.warnings || [],
     procedureCount: target.overview?.procedure_count ?? null,
     items,
@@ -526,6 +528,111 @@ ipcMain.handle("target:open-local", async (_ev, targetPath) => {
   emitToUi("code:updated", codeStore.getState());
   emitToUi("session:updated", studioSession.snapshot());
   return summarizeTargetForUi(target);
+});
+
+ipcMain.handle("target:run-ghidra", async () => {
+  const target = await targetSession.runDeepGhidraAnalysis(currentSettings);
+  return summarizeTargetForUi(target);
+});
+
+ipcMain.handle("app:set-analysis-mode", async (_ev, mode) => {
+  const cleanMode = mode === "clean-room" ? "clean-room" : "deep";
+  currentSettings = saveSettings({ analysisMode: cleanMode });
+  emitToUi("log:line", `[MOD] İnceleme modu değiştirildi: ${cleanMode === "clean-room" ? "Clean Room (Temiz Oda)" : "Deep (Derin İnceleme)"}`);
+  return { ok: true, analysisMode: cleanMode, settings: currentSettings };
+});
+
+let activeRebuildAbort = null;
+
+ipcMain.handle("rebuild:generate-spec", async (_ev, { outputDir, userGoal = "", targetStack = "electron" } = {}) => {
+  if (!outputDir || !String(outputDir).trim()) {
+    throw new Error("Önce çıktı klasörü seçin.");
+  }
+  const project = studioSession.ensureProject();
+  const evidenceState = studioSession.evidenceSnapshot();
+  const obsState = studioSession.observationSnapshot();
+  const codeItems = codeStore.getState()?.items || [];
+  const target = targetSession.activeTarget;
+  const targetSummary = target
+    ? `${target.displayName} (${target.kind}${target.runtimeHint ? ` / ${target.runtimeHint}` : ""})`
+    : "Hedef seçilmedi";
+  const analysisMode = currentSettings.analysisMode || "deep";
+
+  const { systemPrompt, userPrompt } = buildRebuildSpecPrompt({
+    projectName: project?.name || target?.displayName || "REA Rebuild",
+    analysisMode,
+    targetSummary,
+    userGoal,
+    targetStack,
+    evidenceList: evidenceState?.evidence || [],
+    observations: obsState?.rows || [],
+    codeArtifacts: codeItems,
+  });
+
+  await llamaManager.ensureStarted(currentSettings);
+  const baseUrl = llamaManager.getBaseUrl(currentSettings);
+  const modelId = llamaManager.getModelId(currentSettings);
+  emitToUi("rebuild:log", `[SPEC] ${analysisMode} modunda SPEC.md üretiliyor (${modelId})...`);
+
+  const completion = await orchestrator._callModelStream({
+    baseUrl,
+    modelId,
+    settings: currentSettings,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ],
+    tools: [],
+    signal: null,
+    emit: () => {},
+    maxTokens: 4096,
+    temperature: 0.3,
+  });
+
+  const specText = String(completion?.content || "").trim();
+  if (!specText) throw new Error("Model boş SPEC.md döndürdü.");
+  const { specPath } = writeSpecFile(outputDir, specText);
+  emitToUi("rebuild:log", `[SPEC] Yazıldı: ${specPath} (${specText.length} karakter)`);
+  return { ok: true, specPath, specContent: specText, analysisMode };
+});
+
+ipcMain.handle("rebuild:start", async (_ev, { outputDir, specPath, userGoal = "", targetStack = "electron" } = {}) => {
+  if (!outputDir) throw new Error("Çıktı klasörü gerekli.");
+  if (activeRebuildAbort) {
+    try {
+      activeRebuildAbort.abort();
+    } catch {
+      // ignore
+    }
+  }
+  activeRebuildAbort = new AbortController();
+  const analysisMode = currentSettings.analysisMode || "deep";
+  emitToUi("rebuild:log", `[BUILD] Yeniden inşa başlatıldı (${targetStack}, ${analysisMode})...`);
+  try {
+    const result = await runRebuildWithCli({
+      settings: currentSettings,
+      outputDir,
+      specPath: specPath || path.join(outputDir, "SPEC.md"),
+      userGoal,
+      targetStack,
+      analysisMode,
+      signal: activeRebuildAbort.signal,
+      onLog: (line) => emitToUi("rebuild:log", line),
+    });
+    emitToUi("rebuild:log", `[BUILD] Tamamlandı (${result.provider}) -> ${result.outputDir}`);
+    return result;
+  } finally {
+    activeRebuildAbort = null;
+  }
+});
+
+ipcMain.handle("rebuild:abort", async () => {
+  if (activeRebuildAbort) {
+    activeRebuildAbort.abort();
+    activeRebuildAbort = null;
+    emitToUi("rebuild:log", "[BUILD] Kullanıcı tarafından durduruldu.");
+  }
+  return { ok: true };
 });
 
 ipcMain.handle("adb:list-devices", async () => {

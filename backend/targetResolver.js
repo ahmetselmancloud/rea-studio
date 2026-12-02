@@ -1031,43 +1031,30 @@ export class TargetSession {
         severity: "warning",
         code: "pe_packed_high_entropy",
         title: "Paketlenmiş / korumalı ikili dosya tespit edildi",
-        detail: `Yüksek entropili PE bölümleri: ${highSecs}. Ghidra statik analizi yavaşlayabilir veya kısıtlı sembol üretebilir; PE Import/Export ve kaynak bilgileri yine de çıkarıldı.`,
+        detail: `Yüksek entropili PE bölümleri: ${highSecs}. PE Import/Export ve metin envanteri anında çıkarıldı; gerekirse Ghidra Derin Analiz başlatılabilir.`,
       });
     }
 
-    const openRes = await this.rea.callTool(
-      settings,
-      "open_binary",
-      { path: detected.path, provider_id: "ghidra" },
-      300_000,
-    );
+    let openRes = null;
     let overview = {};
-    let overviewFailed = false;
-    try {
-      const overviewRes = await this.rea.callTool(settings, "binary_overview", {}, 120_000);
-      overview = unwrapReaData(overviewRes) || {};
-    } catch (ovErr) {
-      overviewFailed = true;
-      warnings.push({
-        severity: "warning",
-        code: "ghidra_overview_timeout",
-        title: "Ghidra tam özeti zaman aşımına uğradı (PE modunda açıldı)",
-        detail: `${ovErr?.message || String(ovErr)} — Paketlenmiş/korumalı veya büyük .exe dosyalarında Ghidra tam analizi uzun sürebilir; PE Import/Export, bölüm ve metin envanteri yüklendi.`,
-      });
+    let sampleProcedures = [];
+    let ghidraStatus = "idle";
+
+    if (peInfo?.ok) {
+      // Anında Açılış (< 1 sn): Gerçek Windows PE ikililerinde Ghidra'yı açılışta bloklamadan
+      // PE başlığı, bölümler, import/export ve kaynakları anında yükle; Ghidra isteğe bağlı çalışır.
+      this.onProgress("Hızlı PE analizi tamamlandı (Ghidra isteğe bağlı arka planda çalıştırılabilir)...");
       try {
         const peRes = await this.rea.callTool(
           settings,
           "inspect_pe_resources",
           { path: detected.path },
-          20_000,
+          15_000,
         );
         overview = unwrapReaData(peRes) || {};
       } catch {
         overview = {};
       }
-    }
-
-    if (peInfo?.ok) {
       overview = {
         ...overview,
         pe: {
@@ -1078,47 +1065,63 @@ export class TargetSession {
           importedDlls: peInfo.importedDlls,
           importCount: peInfo.imports.length,
           exportCount: peInfo.exports.length,
-          sampleStrings: peInfo.strings.slice(0, 40),
+          sampleStrings: peInfo.strings.slice(0, 60),
         },
       };
-    }
-
-    let sampleProcedures = [];
-    if (!overviewFailed) {
-      try {
-        const listRes = await this.rea.callTool(settings, "list_procedures", {}, 60_000);
-        const listData = unwrapReaData(listRes);
-        let allProcs = [];
-        if (Array.isArray(listData?.procedures)) {
-          allProcs = listData.procedures;
-        } else if (Array.isArray(listData)) {
-          allProcs = listData;
-        }
-
-        // İç fonksiyonları ve harici DLL fonksiyonlarını ayıralım
-        const internalProcs = [];
-        const externalProcs = [];
-        for (const p of allProcs) {
-          const isExt = Boolean(
-            p?.procedure?.external ||
-            String(p?.address || "").startsWith("EXTERNAL:") ||
-            String(p?.value || p?.name || "").includes("::")
-          );
-          if (isExt) {
-            externalProcs.push(p);
-          } else {
-            internalProcs.push(p);
-          }
-        }
-        // Önce uygulamanın kendi fonksiyonlarını (2500 adede kadar), ardından harici DLL fonksiyonlarını ekleyelim
-        sampleProcedures = [...internalProcs.slice(0, 2500), ...externalProcs.slice(0, 1000)];
-      } catch {
-        sampleProcedures = [];
-      }
-    }
-
-    if (sampleProcedures.length === 0 && peInfo?.ok && peInfo.explorerProcedures.length > 0) {
       sampleProcedures = peInfo.explorerProcedures;
+    } else {
+      openRes = await this.rea.callTool(
+        settings,
+        "open_binary",
+        { path: detected.path, provider_id: "ghidra" },
+        300_000,
+      );
+      let overviewFailed = false;
+      try {
+        const overviewRes = await this.rea.callTool(settings, "binary_overview", {}, 120_000);
+        overview = unwrapReaData(overviewRes) || {};
+        ghidraStatus = "ready";
+      } catch (ovErr) {
+        overviewFailed = true;
+        ghidraStatus = "error";
+        warnings.push({
+          severity: "warning",
+          code: "ghidra_overview_timeout",
+          title: "Ghidra tam özeti zaman aşımına uğradı",
+          detail: ovErr?.message || String(ovErr),
+        });
+      }
+
+      if (!overviewFailed) {
+        try {
+          const listRes = await this.rea.callTool(settings, "list_procedures", {}, 60_000);
+          const listData = unwrapReaData(listRes);
+          let allProcs = [];
+          if (Array.isArray(listData?.procedures)) {
+            allProcs = listData.procedures;
+          } else if (Array.isArray(listData)) {
+            allProcs = listData;
+          }
+
+          const internalProcs = [];
+          const externalProcs = [];
+          for (const p of allProcs) {
+            const isExt = Boolean(
+              p?.procedure?.external ||
+              String(p?.address || "").startsWith("EXTERNAL:") ||
+              String(p?.value || p?.name || "").includes("::")
+            );
+            if (isExt) {
+              externalProcs.push(p);
+            } else {
+              internalProcs.push(p);
+            }
+          }
+          sampleProcedures = [...internalProcs.slice(0, 2500), ...externalProcs.slice(0, 1000)];
+        } catch {
+          sampleProcedures = [];
+        }
+      }
     }
 
     const explorerItems = il2cppIndex?.ok ? il2cppIndex.getExplorerItems(6000) : null;
@@ -1130,9 +1133,17 @@ export class TargetSession {
       exePath: detected.exePath || null,
       runtimeHint:
         detected.runtimeHint ||
-        (goInfo?.is_go ? "Go Binary" : rustInfo?.has_auditable_metadata ? "Rust Binary" : "Native (Ghidra)"),
-      openInfo: unwrapReaData(openRes),
+        (goInfo?.is_go
+          ? "Go Binary"
+          : rustInfo?.has_auditable_metadata
+            ? "Rust Binary"
+            : peInfo?.ok
+              ? `Native PE (${peInfo.arch})`
+              : "Native (Ghidra)"),
+      openInfo: openRes ? unwrapReaData(openRes) : null,
       overview,
+      peInfo: peInfo?.ok ? peInfo : null,
+      ghidraStatus,
       procedures: sampleProcedures,
       explorerItems,
       il2cppIndex,
@@ -1141,6 +1152,54 @@ export class TargetSession {
       rustInfo,
     };
     return this.activeTarget;
+  }
+
+  async runDeepGhidraAnalysis(settings) {
+    const target = this.activeTarget;
+    if (!target || target.kind !== "native") {
+      throw new Error("Ghidra derin analizi yalnızca native hedeflerde çalıştırılabilir.");
+    }
+    target.ghidraStatus = "running";
+    this.onProgress(`Ghidra derin analizi başlatıldı: ${target.displayName} (büyük dosyalarda 1-3 dk sürebilir)...`);
+    try {
+      const openRes = await this.rea.callTool(
+        settings,
+        "open_binary",
+        { path: target.path, provider_id: "ghidra" },
+        300_000,
+      );
+      target.openInfo = unwrapReaData(openRes);
+      const overviewRes = await this.rea.callTool(settings, "binary_overview", {}, 180_000);
+      const ghidraOverview = unwrapReaData(overviewRes) || {};
+      target.overview = { ...ghidraOverview, ...(target.overview?.pe ? { pe: target.overview.pe } : {}) };
+
+      const listRes = await this.rea.callTool(settings, "list_procedures", {}, 90_000);
+      const listData = unwrapReaData(listRes);
+      const allProcs = Array.isArray(listData?.procedures)
+        ? listData.procedures
+        : Array.isArray(listData)
+          ? listData
+          : [];
+      const internalProcs = [];
+      const externalProcs = [];
+      for (const p of allProcs) {
+        const isExt = Boolean(
+          p?.procedure?.external ||
+          String(p?.address || "").startsWith("EXTERNAL:") ||
+          String(p?.value || p?.name || "").includes("::")
+        );
+        if (isExt) externalProcs.push(p);
+        else internalProcs.push(p);
+      }
+      const merged = [...internalProcs.slice(0, 2500), ...externalProcs.slice(0, 1000)];
+      if (merged.length > 0) target.procedures = merged;
+      target.ghidraStatus = "ready";
+      this.onProgress(`Ghidra derin analizi tamamlandı (${target.procedures.length} prosedür).`);
+      return target;
+    } catch (err) {
+      target.ghidraStatus = "error";
+      throw err;
+    }
   }
 
   // Phone (ADB) helpers

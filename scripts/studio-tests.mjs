@@ -33,6 +33,12 @@ import {
   parseCliToolCalls,
   runCliCompletion,
 } from "../backend/cliBridge.js";
+import {
+  buildRebuildSpecPrompt,
+  isToolBlockedInCleanRoom,
+  runRebuildWithCli,
+  writeSpecFile,
+} from "../backend/rebuildEngine.js";
 import { Il2CppIndex } from "../backend/il2cppParser.js";
 import { enrichGhidraC, resolveWindowsCommandShell } from "../backend/ghidraTargeted.js";
 import { extractZipEntryToFile, findZipEntry, listZipEntries, readZipEntryBuffer } from "../backend/zipLite.js";
@@ -3744,6 +3750,84 @@ await testAsync("listCliModels OpenCode canlı çıktısını ve diğer CLI öna
   const gemini = await listCliModels({ cliProvider: "gemini" });
   assert.equal(gemini.ok, true);
   assert.ok(gemini.models.includes("gemini-2.5-pro"));
+});
+
+// ---------------------------------------------------------------------------
+console.log("\n[36] Anında PE Açılış, Clean Room Modu ve Rebuild Motoru (v1.2.0)");
+
+test("Clean Room modu kod/decompile araçlarını engeller, Deep modda izin verir", () => {
+  assert.equal(isToolBlockedInCleanRoom("decompile_method", "clean-room"), true);
+  assert.equal(isToolBlockedInCleanRoom("read_source_file", "clean-room"), true);
+  assert.equal(isToolBlockedInCleanRoom("search_strings", "clean-room"), true);
+  assert.equal(isToolBlockedInCleanRoom("decompile_method", "deep"), false);
+  assert.equal(isToolBlockedInCleanRoom("read_web_source", "clean-room"), false);
+});
+
+test("buildRebuildSpecPrompt Clean Room'da kod parçalarını kesinlikle dışlar", () => {
+  const clean = buildRebuildSpecPrompt({
+    projectName: "Demo",
+    analysisMode: "clean-room",
+    userGoal: "İndirme yöneticisi yap",
+    targetStack: "electron",
+    evidenceList: [
+      { kind: "screenshot", title: "Ana ekran", content: "Üstte araç çubuğu var" },
+      { kind: "code", title: "Gizli kod", content: "SECRET_INTERNAL_CODE" },
+    ],
+    codeArtifacts: [{ title: "Auth.cs", code: "SECRET_DECOMPILED_CODE" }],
+  });
+  assert.match(clean.userPrompt, /Ana ekran/);
+  assert.doesNotMatch(clean.userPrompt, /SECRET_INTERNAL_CODE/);
+  assert.doesNotMatch(clean.userPrompt, /SECRET_DECOMPILED_CODE/);
+  assert.match(clean.systemPrompt, /Clean Room/i);
+
+  const deep = buildRebuildSpecPrompt({
+    projectName: "Demo",
+    analysisMode: "deep",
+    codeArtifacts: [{ title: "Auth.cs", code: "DEEP_CODE_REF" }],
+  });
+  assert.match(deep.userPrompt, /DEEP_CODE_REF/);
+});
+
+await testAsync("writeSpecFile ve runRebuildWithCli SPEC.md yazar ve CLI akışını çalıştırır", async () => {
+  const outDir = path.join(TMP, "rebuild-out");
+  const { specPath } = writeSpecFile(outDir, "# SPEC\nBuild a clean app.");
+  assert.equal(fs.existsSync(specPath), true);
+
+  const mockBuilder = path.join(TMP, "mock-rebuild-cli.mjs");
+  fs.writeFileSync(
+    mockBuilder,
+    `let p = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { p += c; });
+process.stdin.on("end", () => {
+  console.log("REBUILD_OK:" + (p.includes("SPEC.md") ? "YES" : "NO"));
+});`,
+    "utf8",
+  );
+  const logs = [];
+  const res = await runRebuildWithCli({
+    settings: { _testRebuildScript: mockBuilder },
+    outputDir: outDir,
+    specPath,
+    targetStack: "web",
+    analysisMode: "clean-room",
+    onLog: (line) => logs.push(line),
+  });
+  assert.equal(res.ok, true);
+  assert.ok(logs.some((l) => l.includes("REBUILD_OK:YES")));
+});
+
+test("arayüz Clean Room anahtarını, Ghidra Derin Analiz düğmesini ve Rebuild modalını bağlar", () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
+  assert.match(htmlSrc, /id="btnAnalysisModeToggle"/);
+  assert.match(htmlSrc, /id="btnRunGhidraDeep"/);
+  assert.match(htmlSrc, /id="rebuildModal"/);
+
+  const rendererSrc = fs.readFileSync(path.join(ROOT, "ui", "renderer.js"), "utf8");
+  assert.match(rendererSrc, /api\.setAnalysisMode\(/);
+  assert.match(rendererSrc, /api\.runDeepGhidra\(/);
+  assert.match(rendererSrc, /api\.generateRebuildSpec\(/);
+  assert.match(rendererSrc, /api\.startRebuild\(/);
 });
 
 // ---------------------------------------------------------------------------

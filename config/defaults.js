@@ -174,6 +174,7 @@ export function detectEnvironmentDefaults() {
 
   return {
     engineMode: "embedded", // "embedded" | "external" | "cli"
+    analysisMode: "deep", // "deep" | "clean-room"
     externalProviderPreset: "custom",
     externalBaseUrl: "http://127.0.0.1:1234/v1",
     externalApiKey: "",

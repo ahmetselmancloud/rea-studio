@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.1-blue" alt="Version 1.1.1" />
+  <img src="https://img.shields.io/badge/version-1.2.0-blue" alt="Version 1.2.0" />
   <img src="https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows&logoColor=white" alt="Platform: Windows x64" />
   <img src="https://img.shields.io/badge/Electron-35-47848F?logo=electron&logoColor=white" alt="Electron 35" />
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white" alt="Node.js 20+" />
   <img src="https://img.shields.io/badge/module%20system-ESM-F7DF1E?logo=javascript&logoColor=black" alt="ESM" />
   <img src="https://img.shields.io/badge/MCP-rea--agents-8A2BE2" alt="MCP: rea-agents" />
-  <img src="https://img.shields.io/badge/tests-153%20automated-brightgreen" alt="153 automated tests" />
+  <img src="https://img.shields.io/badge/tests-157%20automated-brightgreen" alt="157 automated tests" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT" />
 </p>
 
@@ -60,6 +60,9 @@ REA Studio is built with:
 
 ## Key Features
 
+- **Instant-Open PE32/PE32+ & Lazy Ghidra**: Windows `.exe`/`.dll` targets open in milliseconds (sections, entropy/packing detection, Imports/Exports, strings, PE resources) without blocking on Ghidra; trigger full Ghidra deep analysis on demand.
+- **Clean Room & Deep Modes**: Toggle between **Clean Room** (blocks source/decompile tools; relies strictly on observed UI, screenshots, and notes) and **Deep** (full binary/code inspection).
+- **Rebuild Studio (`Study → Spec → Build`)**: Generate a structured `SPEC.md` from collected evidence and scaffold/build a clean original project using your connected coding CLI (`Claude Code`, `OpenCode`, `Codex`, `Gemini`).
 - **Persistent project store**: SQLite with FTS5 full-text search keeps every project, artifact, and note searchable across sessions.
 - **Evidence verification gate**: Claims must be backed by recorded evidence before they are accepted.
 - **Claim conflict detection**: Contradictory claims are flagged so they can be reviewed and resolved.

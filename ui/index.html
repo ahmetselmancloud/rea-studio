@@ -38,7 +38,15 @@
           <span>Derin Düşünme</span>
         </label>
 
+        <button id="btnAnalysisModeToggle" class="btn btn-outline btn-sm" title="Deep: tam kod/binary inceleme | Clean Room: yalnızca görünen davranış ve ekran kanıtı">
+          Deep Mod
+        </button>
+
         <span class="topbar-divider"></span>
+
+        <button id="btnRebuildOpen" class="btn btn-outline btn-sm" title="Toplanan kanıtlardan SPEC.md üretip sıfırdan kendi uygulamanı inşa et">
+          Yeniden İnşa
+        </button>
 
         <button id="btnStartEngines" class="btn btn-primary btn-sm">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z" stroke-linejoin="round"/></svg>
@@ -138,6 +146,9 @@
               <div class="explorer-title" id="activeTargetName">Henüz hedef seçilmedi</div>
               <div class="explorer-meta" id="activeTargetMeta">Sol üstten bir PC dosyası veya telefon paketi açın</div>
             </div>
+          </div>
+          <div id="targetActionsRow" class="hidden" style="display:flex; gap:6px; margin-bottom:6px;">
+            <button id="btnRunGhidraDeep" class="btn btn-outline btn-xs" type="button" title="İsteğe bağlı Ghidra tam prosedür analizini arka planda başlat">Ghidra Derin Analiz Başlat</button>
           </div>
           <div id="targetProgress" class="progress-banner hidden"></div>
           <div id="targetWarnings" class="target-warnings hidden"></div>
@@ -650,6 +661,53 @@
       <div class="modal-footer">
         <span class="modal-hint">Kutu/ok kırmızı çizilir; kırpınca görselin geri kalanı atılır.</span>
         <button id="btnSaveAnnotation" class="btn btn-primary">Kanıt Olarak Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rebuild Modal (Study -> Spec -> Build) -->
+  <div id="rebuildModal" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="rebuildTitle" style="max-width:760px;">
+      <div class="modal-header">
+        <div>
+          <div class="modal-eyebrow">STUDY → SPEC → BUILD</div>
+          <h3 id="rebuildTitle">Yeniden İnşa (Rebuild) <span id="rebuildModeBadge" class="brand-version">Deep</span></h3>
+        </div>
+        <button id="btnCloseRebuild" class="btn btn-ghost btn-sm" type="button">Kapat</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="rebuildStack">Hedef Teknoloji Yığını</label>
+            <select id="rebuildStack" class="select-input">
+              <option value="electron">Electron + HTML/CSS/JS (Masaüstü)</option>
+              <option value="web">Web Uygulaması (HTML/CSS/JS)</option>
+              <option value="nodejs">Node.js CLI / Sunucu</option>
+              <option value="python">Python Uygulaması</option>
+              <option value="rust">Rust Uygulaması</option>
+              <option value="flutter">Flutter (Mobil / Masaüstü)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="rebuildOutputDir">Çıktı Klasörü</label>
+            <div style="display:flex; gap:6px;">
+              <input id="rebuildOutputDir" class="text-input" type="text" placeholder="Yeni projenin yazılacağı klasör" style="flex:1;" />
+              <button id="btnPickRebuildDir" class="btn btn-outline btn-xs" type="button">Seç</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="rebuildGoal">Ne İnşa Etmek İstiyorsun?</label>
+          <textarea id="rebuildGoal" class="text-input" rows="3" placeholder="Örn: İncelediğimiz ekranlara ve gözlemlere göre modern, hızlı bir dosya indirme yöneticisi yap."></textarea>
+          <div class="form-hint">Clean Room modunda yalnızca ekran görüntüsü, gözlem defteri ve web kanıtları kullanılır; kaynak kod kesinlikle dahil edilmez.</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <button id="btnRebuildSpec" class="btn btn-secondary btn-sm" type="button">1. SPEC.md Üret</button>
+          <button id="btnRebuildStart" class="btn btn-primary btn-sm" type="button">2. CLI ile Sıfırdan İnşa Et</button>
+          <button id="btnRebuildAbort" class="btn btn-outline btn-sm hidden" type="button">Durdur</button>
+          <button id="btnRebuildOpenDir" class="btn btn-ghost btn-sm" type="button">Klasörü Aç</button>
+        </div>
+        <pre id="rebuildLog" class="code-preview" style="max-height:220px; overflow:auto; font-size:12px; padding:10px; white-space:pre-wrap;">Hazır. Önce çıktı klasörü seçip 1. adımda SPEC.md üretebilir, ardından 2. adımda bağlı CLI kodlama ajanı (Claude / OpenCode / Codex / Gemini) ile sıfırdan inşa başlatabilirsin.</pre>
       </div>
     </div>
   </div>

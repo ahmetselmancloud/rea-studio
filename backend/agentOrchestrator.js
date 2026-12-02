@@ -15,6 +15,7 @@ import {
   shouldSendThinkingParam,
 } from "./llamaManager.js";
 import { runCliCompletion } from "./cliBridge.js";
+import { isToolBlockedInCleanRoom } from "./rebuildEngine.js";
 import {
   buildEvidencePrompt,
   rankTypeCandidates,
@@ -994,6 +995,11 @@ export class AgentOrchestrator {
   }
 
   async executeTool(settings, toolName, args, emit = () => {}, signal = null, options = {}) {
+    if (isToolBlockedInCleanRoom(toolName, settings?.analysisMode)) {
+      throw new Error(
+        `Clean Room modu aktif: '${toolName}' (kaynak kod / binary inceleme aracı) engellendi. Yalnızca ekran görüntüleri, gözlem defteri ve web kanıtları kullanılabilir. Deep moda geçmek için üst çubuktaki anahtarı kullanın.`,
+      );
+    }
     const target = this.targetSession.activeTarget;
     if (!target) throw new Error("Aktif hedef yok.");
 
@@ -1593,6 +1599,18 @@ export class AgentOrchestrator {
 
     if (target.kind === "native") {
       if (toolName === "search_functions") {
+        if (target.ghidraStatus !== "ready" && target.peInfo) {
+          const needle = String(args.pattern || "").toLowerCase();
+          const matches = target.peInfo.explorerProcedures
+            .filter((p) => !needle || String(p.name || "").toLowerCase().includes(needle))
+            .slice(0, 60);
+          return {
+            source: "pe-fast",
+            note: "Ghidra derin analizi henüz çalıştırılmadı; PE Export/Import tablosundan anlık sonuç döndü.",
+            matches,
+            total: matches.length,
+          };
+        }
         const res = await this.rea.callTool(settings, "search_procedures", {
           pattern: args.pattern,
           case_sensitive: false,
@@ -1606,6 +1624,18 @@ export class AgentOrchestrator {
         return d;
       }
       if (toolName === "search_strings") {
+        if (target.ghidraStatus !== "ready" && target.peInfo) {
+          const needle = String(args.pattern || "").toLowerCase();
+          const matches = target.peInfo.strings
+            .filter((s) => !needle || String(s).toLowerCase().includes(needle))
+            .slice(0, 60);
+          return {
+            source: "pe-fast",
+            note: "Ghidra derin analizi henüz çalıştırılmadı; PE metin taramasından anlık sonuç döndü.",
+            matches,
+            total: matches.length,
+          };
+        }
         const res = await this.rea.callTool(settings, "search_strings", {
           pattern: args.pattern,
           case_sensitive: false,

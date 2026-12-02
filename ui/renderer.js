@@ -177,6 +177,22 @@ const els = {
   healthList: document.getElementById("healthList"),
   btnCloseSettings: document.getElementById("btnCloseSettings"),
   btnSaveSettings: document.getElementById("btnSaveSettings"),
+  btnAnalysisModeToggle: document.getElementById("btnAnalysisModeToggle"),
+  btnRebuildOpen: document.getElementById("btnRebuildOpen"),
+  targetActionsRow: document.getElementById("targetActionsRow"),
+  btnRunGhidraDeep: document.getElementById("btnRunGhidraDeep"),
+  rebuildModal: document.getElementById("rebuildModal"),
+  btnCloseRebuild: document.getElementById("btnCloseRebuild"),
+  rebuildModeBadge: document.getElementById("rebuildModeBadge"),
+  rebuildStack: document.getElementById("rebuildStack"),
+  rebuildOutputDir: document.getElementById("rebuildOutputDir"),
+  btnPickRebuildDir: document.getElementById("btnPickRebuildDir"),
+  rebuildGoal: document.getElementById("rebuildGoal"),
+  btnRebuildSpec: document.getElementById("btnRebuildSpec"),
+  btnRebuildStart: document.getElementById("btnRebuildStart"),
+  btnRebuildAbort: document.getElementById("btnRebuildAbort"),
+  btnRebuildOpenDir: document.getElementById("btnRebuildOpenDir"),
+  rebuildLog: document.getElementById("rebuildLog"),
   setEngineMode: document.getElementById("setEngineMode"),
   setModelPath: document.getElementById("setModelPath"),
   setContextSize: document.getElementById("setContextSize"),
@@ -335,6 +351,7 @@ function renderActiveTarget(target) {
     els.activeTargetMeta.textContent = "Sol üstten bir PC dosyası veya telefon paketi açın";
     renderTargetWarnings([]);
     els.explorerSearch.classList.add("hidden");
+    els.targetActionsRow?.classList.add("hidden");
     els.explorerList.innerHTML = "";
     return;
   }
@@ -347,6 +364,8 @@ function renderActiveTarget(target) {
   if (target.totalItems !== undefined) parts.push(`${target.totalItems} öğe`);
   els.activeTargetMeta.textContent = parts.join(" · ");
   renderTargetWarnings(target.warnings || []);
+  const showDeepBtn = target.kind === "native" && target.ghidraStatus !== "ready";
+  els.targetActionsRow?.classList.toggle("hidden", !showDeepBtn);
   els.explorerSearch.classList.remove("hidden");
   renderExplorerItems();
 }
@@ -3350,6 +3369,7 @@ async function init() {
   state.appVersion = initData.appVersion || "";
   applyModelIdentity(initData);
   els.thinkingToggle.checked = Boolean(initData.settings?.enableThinking);
+  syncAnalysisModeUi(initData.settings?.analysisMode || "deep");
 
   updatePill(els.llmPill, els.llmPillText, "Model", initData.llmStatus);
   updatePill(els.reaPill, els.reaPillText, "REA", initData.reaStatus);
@@ -3374,4 +3394,120 @@ async function init() {
 
 init().catch((err) => {
   console.error("REA Studio init hatası:", err);
+});
+
+// Clean Room / Deep Mode, Lazy Ghidra & Rebuild Studio
+function syncAnalysisModeUi(mode) {
+  const isClean = mode === "clean-room";
+  if (els.btnAnalysisModeToggle) {
+    els.btnAnalysisModeToggle.textContent = isClean ? "Clean Room" : "Deep Mod";
+    els.btnAnalysisModeToggle.classList.toggle("btn-primary", isClean);
+    els.btnAnalysisModeToggle.classList.toggle("btn-outline", !isClean);
+  }
+  if (els.rebuildModeBadge) {
+    els.rebuildModeBadge.textContent = isClean ? "Clean Room" : "Deep";
+  }
+}
+
+els.btnAnalysisModeToggle?.addEventListener("click", async () => {
+  const next = state.settings?.analysisMode === "clean-room" ? "deep" : "clean-room";
+  try {
+    const res = await api.setAnalysisMode(next);
+    if (res?.settings) state.settings = res.settings;
+    syncAnalysisModeUi(next);
+  } catch (err) {
+    appendLog(`[MOD] Değiştirilemedi: ${err?.message || String(err)}`);
+  }
+});
+
+els.btnRunGhidraDeep?.addEventListener("click", async () => {
+  if (!els.btnRunGhidraDeep) return;
+  els.btnRunGhidraDeep.disabled = true;
+  els.btnRunGhidraDeep.textContent = "Ghidra Analiz Ediyor…";
+  try {
+    const updated = await api.runDeepGhidra();
+    if (updated) renderActiveTarget(updated);
+  } catch (err) {
+    appendLog(`[Ghidra] Derin analiz hatası: ${err?.message || String(err)}`);
+    alert(`Ghidra derin analizi tamamlanamadı: ${err?.message || String(err)}`);
+  } finally {
+    els.btnRunGhidraDeep.disabled = false;
+    els.btnRunGhidraDeep.textContent = "Ghidra Derin Analiz Başlat";
+  }
+});
+
+function appendRebuildLog(line) {
+  if (!els.rebuildLog) return;
+  els.rebuildLog.textContent += `\n${line}`;
+  els.rebuildLog.scrollTop = els.rebuildLog.scrollHeight;
+}
+
+api.onEvent("rebuild:log", (line) => appendRebuildLog(line));
+
+els.btnRebuildOpen?.addEventListener("click", () => {
+  syncAnalysisModeUi(state.settings?.analysisMode || "deep");
+  els.rebuildModal?.classList.remove("hidden");
+});
+
+els.btnCloseRebuild?.addEventListener("click", () => {
+  els.rebuildModal?.classList.add("hidden");
+});
+
+els.btnPickRebuildDir?.addEventListener("click", async () => {
+  const dir = await api.pickFolder();
+  if (dir && els.rebuildOutputDir) els.rebuildOutputDir.value = dir;
+});
+
+els.btnRebuildOpenDir?.addEventListener("click", async () => {
+  const dir = els.rebuildOutputDir?.value.trim();
+  if (dir) await api.openPathInExplorer(dir);
+});
+
+els.btnRebuildSpec?.addEventListener("click", async () => {
+  const outputDir = els.rebuildOutputDir?.value.trim();
+  if (!outputDir) {
+    alert("Önce bir çıktı klasörü seç.");
+    return;
+  }
+  els.btnRebuildSpec.disabled = true;
+  els.btnRebuildSpec.textContent = "SPEC.md Üretiliyor…";
+  try {
+    const res = await api.generateRebuildSpec({
+      outputDir,
+      userGoal: els.rebuildGoal?.value.trim() || "",
+      targetStack: els.rebuildStack?.value || "electron",
+    });
+    appendRebuildLog(`[TAMAM] SPEC.md hazır: ${res.specPath}`);
+  } catch (err) {
+    appendRebuildLog(`[HATA] ${err?.message || String(err)}`);
+  } finally {
+    els.btnRebuildSpec.disabled = false;
+    els.btnRebuildSpec.textContent = "1. SPEC.md Üret";
+  }
+});
+
+els.btnRebuildStart?.addEventListener("click", async () => {
+  const outputDir = els.rebuildOutputDir?.value.trim();
+  if (!outputDir) {
+    alert("Önce bir çıktı klasörü seç.");
+    return;
+  }
+  els.btnRebuildStart.disabled = true;
+  els.btnRebuildAbort?.classList.remove("hidden");
+  try {
+    await api.startRebuild({
+      outputDir,
+      userGoal: els.rebuildGoal?.value.trim() || "",
+      targetStack: els.rebuildStack?.value || "electron",
+    });
+  } catch (err) {
+    appendRebuildLog(`[HATA] ${err?.message || String(err)}`);
+  } finally {
+    els.btnRebuildStart.disabled = false;
+    els.btnRebuildAbort?.classList.add("hidden");
+  }
+});
+
+els.btnRebuildAbort?.addEventListener("click", async () => {
+  await api.abortRebuild();
 });

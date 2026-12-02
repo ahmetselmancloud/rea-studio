@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("reaStudio", {
   getInitState: () => ipcRenderer.invoke("app:get-init-state"),
   healthCheck: () => ipcRenderer.invoke("app:health-check"),
   saveSettings: (partial) => ipcRenderer.invoke("app:save-settings", partial),
+  setAnalysisMode: (mode) => ipcRenderer.invoke("app:set-analysis-mode", mode),
   listRemoteModels: (draftSettings) => ipcRenderer.invoke("models:list-remote", draftSettings),
   startEngines: () => ipcRenderer.invoke("app:start-engines"),
   stopLlm: () => ipcRenderer.invoke("app:stop-llm"),
@@ -16,6 +17,12 @@ contextBridge.exposeInMainWorld("reaStudio", {
   // PC Targets
   listRunningApps: () => ipcRenderer.invoke("target:list-running-apps"),
   openLocalTarget: (targetPath) => ipcRenderer.invoke("target:open-local", targetPath),
+  runDeepGhidra: () => ipcRenderer.invoke("target:run-ghidra"),
+
+  // Rebuild (Study -> Spec -> Build)
+  generateRebuildSpec: (payload) => ipcRenderer.invoke("rebuild:generate-spec", payload),
+  startRebuild: (payload) => ipcRenderer.invoke("rebuild:start", payload),
+  abortRebuild: () => ipcRenderer.invoke("rebuild:abort"),
 
   // Phone (ADB) Targets
   listAdbDevices: () => ipcRenderer.invoke("adb:list-devices"),
@@ -102,6 +109,7 @@ contextBridge.exposeInMainWorld("reaStudio", {
       "job:event",
       "evidence:updated",
       "model:identity",
+      "rebuild:log",
     ]);
     if (!allowed.has(channel)) return () => {};
     const handler = (_event, data) => cb(data);
