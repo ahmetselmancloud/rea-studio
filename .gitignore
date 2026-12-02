@@ -1,0 +1,17 @@
+# Bağımlılıklar ve paket çıktıları
+node_modules/
+release/
+dist/
+
+# Çalışma alanı, önbellekler, çekilen APK'lar, yerel veritabanı ve dışa aktarımlar
+workspace/
+
+# Kişisel yerel ayarlar (yerel dosya yolları içerir)
+config/user-settings.json
+
+# İşletim sistemi ve log dosyaları
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini

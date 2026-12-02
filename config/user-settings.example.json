@@ -1,0 +1,17 @@
+{
+  "engineMode": "external",
+  "externalBaseUrl": "http://127.0.0.1:1234/v1",
+  "externalModelName": "",
+  "embeddedPort": 18432,
+  "contextSize": 24576,
+  "gpuLayers": "all",
+  "enableThinking": false,
+  "llamaServerPath": "",
+  "llamaVendorPath": "",
+  "modelPath": "",
+  "adbPath": "",
+  "tesseractPath": "",
+  "ghidraInstallDir": "",
+  "javaHome": "",
+  "jadxMcpJar": ""
+}

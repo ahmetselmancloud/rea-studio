@@ -1,0 +1,44 @@
+import path from "node:path";
+
+// Model adı yalnızca ayarlardan türetilir; marka/başlık/sohbet etiketlerinde
+// sabit model adı kullanılmaz. Böylece kullanıcı farklı bir GGUF seçtiğinde
+// arayüzdeki tüm model etiketleri aynı anda güncellenir.
+
+export function modelFileLabel(filePath = "") {
+  const base = path.basename(String(filePath || "").trim());
+  return base.replace(/\.(gguf|bin|safetensors)$/i, "") || "";
+}
+
+export function modelDisplayName(settings = {}, discoveredName = "") {
+  if (settings?.engineMode === "external") {
+    const external = String(settings.externalModelName || "").trim();
+    const discovered = String(discoveredName || "").trim();
+    return external || discovered || "Harici Model";
+  }
+  return modelFileLabel(settings?.modelPath) || "Yerel Model";
+}
+
+export function modelShortName(settings = {}, maxLength = 48, discoveredName = "") {
+  const full = modelDisplayName(settings, discoveredName);
+  const limit = Math.max(8, Number(maxLength) || 48);
+  return full.length > limit ? `${full.slice(0, limit - 1)}…` : full;
+}
+
+export function llamaBackendLabel(settings = {}) {
+  if (settings?.engineMode === "external") return "harici";
+  const serverPath = String(settings?.llamaServerPath || "").toLowerCase();
+  if (serverPath.includes("cuda")) return "CUDA";
+  if (serverPath.includes("vulkan")) return "Vulkan";
+  if (serverPath.includes("rocm") || serverPath.includes("hip")) return "ROCm";
+  if (serverPath.includes("metal")) return "Metal";
+  if (serverPath.includes("avx") || serverPath.includes("cpu")) return "CPU";
+  return "yerel";
+}
+
+// llama-server `--alias` ile sohbet isteğindeki `model` alanı aynı olmalı.
+// Dosya adındaki boşluk/özel karakterler alias için sadeleştirilir.
+export function embeddedModelAlias(settings = {}) {
+  const label = modelFileLabel(settings?.modelPath) || "local-model";
+  const simplified = label.replace(/[^\w.\-]+/g, "-").replace(/^-+|-+$/g, "");
+  return simplified.slice(0, 96) || "local-model";
+}

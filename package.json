@@ -1,0 +1,27 @@
+{
+  "name": "rea-studio",
+  "productName": "REA Studio",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "Yerel GGUF veya harici OpenAI uyumlu model ile REA (Reverse Engineer Anything) tabanlı PC ve Android özellik inceleme stüdyosu",
+  "main": "electron/main.js",
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "test": "node scripts/studio-tests.mjs",
+    "icon": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icon.ps1 && node scripts/build-ico.mjs",
+    "package": "node scripts/package-app.mjs",
+    "shortcuts": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-shortcuts.ps1"
+  },
+  "dependencies": {
+    "@electron/asar": "^4.2.0",
+    "@modelcontextprotocol/client": "^2.3.1",
+    "highlight.js": "^11.11.1",
+    "marked": "^15.0.12",
+    "rea-agents": "6.7.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^35.1.5"
+  }
+}
