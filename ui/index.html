@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="../node_modules/highlight.js/styles/github-dark.min.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body class="ui-simple">
   <div class="app-shell">
     <!-- Top Header -->
     <header class="topbar">
@@ -23,22 +23,27 @@
       </div>
 
       <div class="status-cluster">
-        <div id="llmPill" class="status-pill status-stopped" title="Yerel Model Motoru Durumu">
+        <div id="llmPill" class="status-pill status-stopped" title="Model Motoru Durumu">
           <span class="dot"></span>
           <span id="llmPillText">Model: Bekleniyor</span>
         </div>
-        <div id="reaPill" class="status-pill status-stopped" title="REA MCP Sunucu Durumu">
+        <div id="reaPill" class="status-pill status-stopped advanced-only" title="REA MCP Sunucu Durumu">
           <span class="dot"></span>
           <span id="reaPillText">REA: Bekleniyor</span>
         </div>
 
-        <label class="toggle-chip" title="Açık olursa model cevap öncesi daha uzun düşünür; kapalıyken çok daha hızlıdır">
+        <div class="mode-segmented" role="group" aria-label="Arayüz görünüm modu">
+          <button id="btnUiSimple" type="button" class="active" title="Sade ve odaklanmış görünüm">Basit</button>
+          <button id="btnUiAdvanced" type="button" title="Tüm paneller, kanıt defteri ve gelişmiş araçlar">Gelişmiş</button>
+        </div>
+
+        <label class="toggle-chip advanced-only" title="Açık olursa model cevap öncesi daha uzun düşünür; kapalıyken çok daha hızlıdır">
           <input type="checkbox" id="thinkingToggle" />
           <span class="switch-track"><span class="switch-thumb"></span></span>
           <span>Derin Düşünme</span>
         </label>
 
-        <button id="btnAnalysisModeToggle" class="btn btn-outline btn-sm" title="Deep: tam kod/binary inceleme | Clean Room: yalnızca görünen davranış ve ekran kanıtı">
+        <button id="btnAnalysisModeToggle" class="btn btn-outline btn-sm advanced-only" title="Deep: tam kod/binary inceleme | Clean Room: yalnızca görünen davranış ve ekran kanıtı">
           Deep Mod
         </button>
 
@@ -48,15 +53,15 @@
           Yeniden İnşa
         </button>
 
-        <button id="btnStartEngines" class="btn btn-primary btn-sm">
+        <button id="btnStartEngines" class="btn btn-primary btn-sm advanced-only">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z" stroke-linejoin="round"/></svg>
           Motorları Başlat
         </button>
-        <button id="btnLogsToggle" class="btn btn-ghost btn-sm" title="Sistem günlüğünü aç/kapat">
+        <button id="btnLogsToggle" class="btn btn-ghost btn-sm advanced-only" title="Sistem günlüğünü aç/kapat">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" stroke-linecap="round"/></svg>
           Günlük
         </button>
-        <button id="btnHealth" class="btn btn-ghost btn-sm" title="Model, Ghidra, Java, ADB ve internet durumunu denetle">
+        <button id="btnHealth" class="btn btn-ghost btn-sm advanced-only" title="Model, Ghidra, Java, ADB ve internet durumunu denetle">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h4l2-5 3 10 2-5h7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Sağlık
         </button>
@@ -164,7 +169,7 @@
           <button id="btnClearChat" class="btn btn-ghost btn-xs">Sohbeti Temizle</button>
         </div>
 
-        <div id="quickPrompts" class="quick-prompts">
+        <div id="quickPrompts" class="quick-prompts advanced-only">
           <button class="chip-btn" data-prompt="Bu uygulamanın genel mimarisini, ana giriş noktasını ve temel modüllerini özetle.">Genel Mimari</button>
           <button class="chip-btn" data-prompt="Giriş (login / auth) veya oturum yönetimi özelliğinin nasıl çalıştığını ilgili kodlarla adım adım anlat.">Giriş / Auth Akışı</button>
           <button class="chip-btn" data-prompt="Ağ istekleri, API çağrıları veya sunucu haberleşmesi nerede ve nasıl yapılıyor? Gerçek kodlarını çıkar.">Ağ &amp; API Kodları</button>
@@ -428,57 +433,12 @@
       </div>
       <div class="modal-body">
         <div class="form-section">
-          <div class="form-section-title">Model Profilleri (aynı motor, farklı sıcaklık)</div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Çıkarıcı Model (hızlı)</label>
-              <select id="setExtractorModel" class="select-input"></select>
-            </div>
-            <div class="form-group">
-              <label>Açıklayıcı Model</label>
-              <select id="setExplainerModel" class="select-input"></select>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Çıkarıcı Sıcaklık</label>
-              <input id="setExtractorTemp" class="text-input" type="number" min="0" max="2" step="0.05" />
-            </div>
-            <div class="form-group">
-              <label>Açıklayıcı Sıcaklık</label>
-              <input id="setExplainerTemp" class="text-input" type="number" min="0" max="2" step="0.05" />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Çıkarıcı Bağlam</label>
-              <select id="setExtractorContext" class="select-input">
-                <option value="8192">8192</option>
-                <option value="16384">16384</option>
-                <option value="24576">24576</option>
-                <option value="32768">32768</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Açıklayıcı Bağlam</label>
-              <select id="setExplainerContext" class="select-input">
-                <option value="8192">8192</option>
-                <option value="16384">16384</option>
-                <option value="24576">24576</option>
-                <option value="32768">32768</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-hint">Düşük sıcaklık = deterministik kod çıkarımı; yüksek = akıcı açıklama. Farklı model dosyası için Harici modu seç.</div>
-        </div>
-
-        <div class="form-section">
-          <div class="form-section-title">Model Motoru</div>
+          <div class="form-section-title">Model Seçimi</div>
           <div class="form-group">
             <label>Model Çalışma Modu</label>
             <select id="setEngineMode" class="select-input">
-              <option value="embedded">Dahili Motor (llama-server — yerel GGUF)</option>
-              <option value="external">Harici Sunucu / Bulut API (LM Studio, OpenAI, OpenRouter, DeepSeek, Proxy...)</option>
+              <option value="embedded">Dahili Motor (Yerel GGUF — Bilgisayarda çalışır)</option>
+              <option value="external">Harici Sunucu / Bulut API (OpenAI, OpenRouter, DeepSeek, LM Studio...)</option>
               <option value="cli">CLI / Abonelik Motoru (OpenCode, Claude CLI, Gemini CLI, Codex)</option>
             </select>
           </div>
@@ -491,30 +451,22 @@
               <option value="gemini">Gemini CLI (Google Hesap Kotası)</option>
               <option value="codex">Codex CLI (ChatGPT Plus / Pro Aboneliği)</option>
             </select>
-            <div class="form-hint">Bilgisayarında oturum açmış CLI aracını doğrudan kullanır; yerel GPU belleği harcamaz.</div>
-            <div class="form-row" style="margin-top:8px;">
-              <div class="form-group">
-                <label for="setCliModelSelect">CLI Model Seçimi</label>
-                <div style="display:flex; gap:8px; align-items:center;">
-                  <select id="setCliModelSelect" class="select-input" style="flex:1;">
-                    <option value="">(CLI varsayılanı)</option>
-                  </select>
-                  <button id="btnFetchCliModels" class="btn btn-outline btn-xs" type="button">Modelleri Getir</button>
-                </div>
-                <input id="setCliModel" class="text-input" type="text" style="margin-top:6px;" placeholder="Listeden seç veya özel model adı yaz" />
-                <div id="cliModelFetchHint" class="form-hint">Sağlayıcı seçince modeller otomatik listelenir.</div>
+            <div class="form-group" style="margin-top:8px;">
+              <label for="setCliModelSelect">CLI Model Seçimi</label>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <select id="setCliModelSelect" class="select-input" style="flex:1;">
+                  <option value="">(CLI varsayılanı)</option>
+                </select>
+                <button id="btnFetchCliModels" class="btn btn-outline btn-xs" type="button">Modelleri Getir</button>
               </div>
-              <div class="form-group">
-                <label for="setCliBinaryPath">Özel CLI Yolu (Opsiyonel)</label>
-                <input id="setCliBinaryPath" class="text-input" type="text" placeholder="Boşsa PATH üzerinden otomatik bulunur" />
-              </div>
+              <input id="setCliModel" class="text-input" type="text" style="margin-top:6px;" placeholder="Listeden seç veya özel model adı yaz" />
+              <div id="cliModelFetchHint" class="form-hint">Sağlayıcı seçince modeller otomatik listelenir.</div>
             </div>
           </div>
 
           <div class="form-group" id="groupModelSelect">
             <label>Yerel GGUF Model Seçimi</label>
             <select id="setModelPath" class="select-input"></select>
-            <div class="form-hint">Dahili motor bu dosyayı yükler; üstteki model adı buradan güncellenir.</div>
           </div>
 
           <div class="form-group" id="groupExternalPreset">
@@ -530,7 +482,19 @@
               <option value="gemini">Google Gemini (OpenAI API)</option>
               <option value="local-proxy">Yerel Proxy (CLIProxyAPI / LiteLLM — Abonelik Köprüsü)</option>
             </select>
-            <div class="form-hint">Hazır sağlayıcı seçildiğinde URL ve uyumluluk ayarları otomatik doldurulur.</div>
+          </div>
+
+          <div class="form-group" id="groupExternalUrl">
+            <label>Sunucu / API Adresi (URL)</label>
+            <input id="setExternalUrl" class="text-input" type="text" placeholder="http://127.0.0.1:1234/v1" />
+          </div>
+
+          <div class="form-group" id="groupExternalApiKey">
+            <label for="setExternalApiKey">API Anahtarı (Bulut API'leri için)</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input id="setExternalApiKey" class="text-input" type="password" autocomplete="off" placeholder="sk-... (yerel sunucularda boş bırakılabilir)" style="flex:1;" />
+              <button id="btnToggleApiKey" class="btn btn-outline btn-xs" type="button">Göster</button>
+            </div>
           </div>
 
           <div class="form-group" id="groupExternalModel">
@@ -542,70 +506,103 @@
               <button id="btnFetchExternalModels" class="btn btn-outline btn-xs" type="button">Modelleri Getir</button>
             </div>
             <input id="setExternalModelName" class="text-input" type="text" style="margin-top:6px;" placeholder="Boş bırakılırsa sunucudaki ilk model kullanılır" />
-            <div id="externalModelFetchHint" class="form-hint">URL ve (gerekiyorsa) API anahtarını girdikten sonra <strong>Modelleri Getir</strong>'e tıklayarak modelleri seçebilirsin.</div>
+            <div id="externalModelFetchHint" class="form-hint">URL ve (gerekiyorsa) API anahtarını girdikten sonra <strong>Modelleri Getir</strong>'e tıkla.</div>
           </div>
+        </div>
 
-          <div class="form-group" id="groupExternalApiKey">
-            <label for="setExternalApiKey">API Anahtarı (Opsiyonel)</label>
-            <div style="display:flex; gap:8px; align-items:center;">
-              <input id="setExternalApiKey" class="text-input" type="password" autocomplete="off" placeholder="sk-... (yerel sunucularda boş bırakılabilir)" style="flex:1;" />
-              <button id="btnToggleApiKey" class="btn btn-outline btn-xs" type="button">Göster</button>
-            </div>
-            <div class="form-hint">Bulut API'leri için <code>Authorization: Bearer</code> anahtarı. Yalnızca bu cihazda saklanır; LM Studio/Ollama'da boş bırakılabilir.</div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label>Bağlam Penceresi (Context Size)</label>
-              <select id="setContextSize" class="select-input">
-                <option value="8192">8192</option>
-                <option value="16384">16384</option>
-                <option value="24576">24576</option>
-                <option value="32768">32768</option>
-              </select>
-            </div>
-            <div class="form-group" id="groupExternalUrl">
-              <label>Harici Sunucu URL (External Modu)</label>
-              <input id="setExternalUrl" class="text-input" type="text" placeholder="http://127.0.0.1:1234/v1" />
-              <div class="form-hint">
-                Yerel sunucular (LM Studio, Ollama, CLIProxy) genelde <code>http://</code>, bulut API'leri <code>https://</code> kullanır.
+        <details class="settings-drawer">
+          <summary>Gelişmiş Ayarlar (Genelde değiştirmen gerekmez)</summary>
+          <div class="drawer-body">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Bağlam Penceresi (Context Size)</label>
+                <select id="setContextSize" class="select-input">
+                  <option value="8192">8192</option>
+                  <option value="16384">16384</option>
+                  <option value="24576">24576</option>
+                  <option value="32768">32768</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="setCliBinaryPath">Özel CLI Yolu (Opsiyonel)</label>
+                <input id="setCliBinaryPath" class="text-input" type="text" placeholder="Boşsa PATH üzerinden otomatik bulunur" />
               </div>
             </div>
-          </div>
 
-          <div class="form-group" id="groupExternalThinkingMode">
-            <label for="setExternalThinkingMode">Düşünme Parametresi (<code>chat_template_kwargs</code>)</label>
-            <select id="setExternalThinkingMode" class="select-input">
-              <option value="auto">Otomatik (Yerel sunucuda açık, bulut API'de kapalı)</option>
-              <option value="on">Her zaman gönder (llama.cpp / LM Studio)</option>
-              <option value="off">Gönderme (OpenAI / Groq / Gemini / OpenRouter uyumlu)</option>
-            </select>
-          </div>
-        </div>
+            <div class="form-group" id="groupExternalThinkingMode">
+              <label for="setExternalThinkingMode">Düşünme Parametresi (<code>chat_template_kwargs</code>)</label>
+              <select id="setExternalThinkingMode" class="select-input">
+                <option value="auto">Otomatik (Yerel sunucuda açık, bulut API'de kapalı)</option>
+                <option value="on">Her zaman gönder (llama.cpp / LM Studio)</option>
+                <option value="off">Gönderme (OpenAI / Groq / Gemini / OpenRouter uyumlu)</option>
+              </select>
+            </div>
 
-        <div class="form-section">
-          <div class="form-section-title">REA Araç Zinciri</div>
-          <div class="form-group">
-            <label>ADB Yolu (REA_ADB_PATH)</label>
-            <input id="setAdbPath" class="text-input" type="text" />
+            <div class="form-section-title" style="margin-top:6px;">Model Profilleri (Sıcaklık &amp; Bağlam)</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Çıkarıcı Model</label>
+                <select id="setExtractorModel" class="select-input"></select>
+              </div>
+              <div class="form-group">
+                <label>Açıklayıcı Model</label>
+                <select id="setExplainerModel" class="select-input"></select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Çıkarıcı Sıcaklık</label>
+                <input id="setExtractorTemp" class="text-input" type="number" min="0" max="2" step="0.05" />
+              </div>
+              <div class="form-group">
+                <label>Açıklayıcı Sıcaklık</label>
+                <input id="setExplainerTemp" class="text-input" type="number" min="0" max="2" step="0.05" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Çıkarıcı Bağlam</label>
+                <select id="setExtractorContext" class="select-input">
+                  <option value="8192">8192</option>
+                  <option value="16384">16384</option>
+                  <option value="24576">24576</option>
+                  <option value="32768">32768</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Açıklayıcı Bağlam</label>
+                <select id="setExplainerContext" class="select-input">
+                  <option value="8192">8192</option>
+                  <option value="16384">16384</option>
+                  <option value="24576">24576</option>
+                  <option value="32768">32768</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-section-title" style="margin-top:6px;">Harici Araç Yolları (Otomatik algılanır)</div>
+            <div class="form-group">
+              <label>ADB Yolu (REA_ADB_PATH)</label>
+              <input id="setAdbPath" class="text-input" type="text" />
+            </div>
+            <div class="form-group">
+              <label>Ghidra Klasörü (GHIDRA_INSTALL_DIR)</label>
+              <input id="setGhidraDir" class="text-input" type="text" />
+            </div>
+            <div class="form-group">
+              <label>JDK 21+ Klasörü (JAVA_HOME)</label>
+              <input id="setJavaHome" class="text-input" type="text" />
+            </div>
+            <div class="form-group">
+              <label>JADX MCP JAR (REA_JADX_MCP_JAR)</label>
+              <input id="setJadxJar" class="text-input" type="text" />
+            </div>
+            <div class="form-group">
+              <label>Tesseract Yolu (OCR için opsiyonel)</label>
+              <input id="setTesseractPath" class="text-input" type="text" placeholder="C:\Program Files\Tesseract-OCR\tesseract.exe" />
+            </div>
           </div>
-          <div class="form-group">
-            <label>Ghidra Klasörü (GHIDRA_INSTALL_DIR)</label>
-            <input id="setGhidraDir" class="text-input" type="text" />
-          </div>
-          <div class="form-group">
-            <label>JDK 21+ Klasörü (JAVA_HOME)</label>
-            <input id="setJavaHome" class="text-input" type="text" />
-          </div>
-          <div class="form-group">
-            <label>JADX MCP JAR (REA_JADX_MCP_JAR)</label>
-            <input id="setJadxJar" class="text-input" type="text" />
-          </div>
-          <div class="form-group">
-            <label>Tesseract Yolu (OCR için opsiyonel)</label>
-            <input id="setTesseractPath" class="text-input" type="text" placeholder="C:\Program Files\Tesseract-OCR\tesseract.exe" />
-          </div>
-        </div>
+        </details>
       </div>
       <div class="modal-footer">
         <span class="modal-hint">Kaydettiğinde motorlar yeniden başlatılır.</span>

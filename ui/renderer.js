@@ -3511,3 +3511,29 @@ els.btnRebuildStart?.addEventListener("click", async () => {
 els.btnRebuildAbort?.addEventListener("click", async () => {
   await api.abortRebuild();
 });
+
+// Basit / Gelişmiş Arayüz Modu (Craft Anything tarzı sakin varsayılan)
+const btnUiSimple = document.getElementById("btnUiSimple");
+const btnUiAdvanced = document.getElementById("btnUiAdvanced");
+
+function applyUiMode(mode) {
+  const isSimple = mode !== "advanced";
+  document.body.classList.toggle("ui-simple", isSimple);
+  btnUiSimple?.classList.toggle("active", isSimple);
+  btnUiAdvanced?.classList.toggle("active", !isSimple);
+  try {
+    localStorage.setItem("reaStudio.uiMode", isSimple ? "simple" : "advanced");
+  } catch {
+    // ignore storage errors
+  }
+}
+
+btnUiSimple?.addEventListener("click", () => applyUiMode("simple"));
+btnUiAdvanced?.addEventListener("click", () => applyUiMode("advanced"));
+applyUiMode((() => {
+  try {
+    return localStorage.getItem("reaStudio.uiMode") || "simple";
+  } catch {
+    return "simple";
+  }
+})());
