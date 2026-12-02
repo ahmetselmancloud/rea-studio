@@ -14,6 +14,7 @@ import {
   isLocalBaseUrl,
   shouldSendThinkingParam,
 } from "./llamaManager.js";
+import { runCliCompletion } from "./cliBridge.js";
 import {
   buildEvidencePrompt,
   rankTypeCandidates,
@@ -1707,6 +1708,15 @@ export class AgentOrchestrator {
   }
 
   async _callModelStream({ baseUrl, modelId, settings, messages, tools, signal, emit, maxTokens = null, temperature = null }) {
+    if (settings?.engineMode === "cli") {
+      return await runCliCompletion({
+        settings,
+        messages: this._compactMessagesForPrompt(messages),
+        tools,
+        signal,
+        onToken: (chunk) => emit("token", chunk),
+      });
+    }
     const body = {
       model: modelId,
       messages: this._compactMessagesForPrompt(messages),

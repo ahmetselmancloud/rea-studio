@@ -2,6 +2,7 @@ import { spawn, execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { embeddedModelAlias, llamaBackendLabel, modelShortName } from "./modelIdentity.js";
+import { checkCliHealth } from "./cliBridge.js";
 
 /**
  * Node fetch hatalarını kullanıcıya anlaşılır biçimde açar.
@@ -142,6 +143,9 @@ export class LlamaManager {
   }
 
   getModelId(settings) {
+    if (settings.engineMode === "cli") {
+      return String(settings.cliModel || "").trim() || `${settings.cliProvider || "opencode"}-cli`;
+    }
     if (settings.engineMode === "external") {
       const explicit = String(settings.externalModelName || "").trim();
       return explicit || this.activeExternalModel || "local-model";
@@ -155,6 +159,9 @@ export class LlamaManager {
   }
 
   async checkHealth(settings) {
+    if (settings?.engineMode === "cli") {
+      return await checkCliHealth(settings);
+    }
     const baseUrl = this.getBaseUrl(settings);
     const timeoutMs = isLocalBaseUrl(baseUrl) ? 3000 : 8000;
     const headers = buildExternalHeaders(settings);
@@ -200,6 +207,20 @@ export class LlamaManager {
   }
 
   async ensureStarted(settings) {
+    if (settings.engineMode === "cli") {
+      if (this.proc) await this.stop();
+      this.setStatus("starting", "CLI / Abonelik motoru kontrol ediliyor...");
+      const check = await checkCliHealth(settings);
+      if (!check.ok) {
+        this.lastError = check.error || "CLI motoru bulunamadı.";
+        this.setStatus("error", this.lastError);
+        throw new Error(this.lastError);
+      }
+      this.lastError = null;
+      const modelId = this.getModelId(settings);
+      this.setStatus("ready", `CLI hazır (${modelId}${check.version ? ` • ${check.version}` : ""})`);
+      return { baseUrl: "cli://local", models: check.models || [modelId] };
+    }
     if (settings.engineMode === "external") {
       this.setStatus("starting", "Harici model sunucusu kontrol ediliyor...");
       const check = await this.checkHealth(settings);

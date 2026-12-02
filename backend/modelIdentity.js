@@ -9,7 +9,19 @@ export function modelFileLabel(filePath = "") {
   return base.replace(/\.(gguf|bin|safetensors)$/i, "") || "";
 }
 
+const CLI_LABELS = {
+  opencode: "OpenCode CLI",
+  claude: "Claude CLI",
+  gemini: "Gemini CLI",
+  codex: "Codex CLI",
+};
+
 export function modelDisplayName(settings = {}, discoveredName = "") {
+  if (settings?.engineMode === "cli") {
+    const providerLabel = CLI_LABELS[settings.cliProvider] || "CLI";
+    const cliModel = String(settings.cliModel || "").trim();
+    return cliModel ? `${providerLabel} (${cliModel})` : providerLabel;
+  }
   if (settings?.engineMode === "external") {
     const external = String(settings.externalModelName || "").trim();
     const discovered = String(discoveredName || "").trim();
@@ -25,6 +37,7 @@ export function modelShortName(settings = {}, maxLength = 48, discoveredName = "
 }
 
 export function llamaBackendLabel(settings = {}) {
+  if (settings?.engineMode === "cli") return "CLI";
   if (settings?.engineMode === "external") return "harici";
   const serverPath = String(settings?.llamaServerPath || "").toLowerCase();
   if (serverPath.includes("cuda")) return "CUDA";

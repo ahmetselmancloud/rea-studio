@@ -5,7 +5,7 @@
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white" alt="Node.js 20+" />
   <img src="https://img.shields.io/badge/module%20system-ESM-F7DF1E?logo=javascript&logoColor=black" alt="ESM" />
   <img src="https://img.shields.io/badge/MCP-rea--agents-8A2BE2" alt="MCP: rea-agents" />
-  <img src="https://img.shields.io/badge/tests-148%20automated-brightgreen" alt="148 automated tests" />
+  <img src="https://img.shields.io/badge/tests-152%20automated-brightgreen" alt="152 automated tests" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT" />
 </p>
 
@@ -70,7 +70,7 @@ REA Studio is built with:
 
 ## LLM Backends
 
-REA Studio supports four categories of LLM backends:
+REA Studio supports five categories of LLM backends:
 
 | # | Backend | Examples | Notes |
 |---|---|---|---|
@@ -78,6 +78,7 @@ REA Studio supports four categories of LLM backends:
 | 2 | **Local OpenAI-Compatible Servers** | LM Studio, Ollama, `llama.cpp`, vLLM | Point REA Studio at a local `http://` endpoint |
 | 3 | **Cloud OpenAI-Compatible APIs** | OpenAI, OpenRouter, DeepSeek, Groq, Google Gemini (OpenAI endpoint) | Built-in Provider Presets, `Authorization: Bearer` API key auth, and automatic `chat_template_kwargs` compatibility |
 | 4 | **Local Subscription Proxies** | CLIProxyAPI, LiteLLM | Connected through External Server mode (`Local Proxy` preset) |
+| 5 | **CLI & Subscription Engines** | OpenCode CLI, Claude Code CLI, Gemini CLI, Codex CLI | Native `CLI / Subscription` engine mode using your already signed-in local CLI tools with zero local VRAM overhead |
 
 ## Quick Start
 

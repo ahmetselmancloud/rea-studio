@@ -144,6 +144,27 @@ function checkAdb(settings) {
 }
 
 async function checkLlm({ settings, llamaManager }) {
+  if (settings.engineMode === "cli") {
+    if (!llamaManager?.checkHealth) {
+      return component("llm", "CLI motoru", "warn", "CLI sağlık denetimi kullanılamıyor.");
+    }
+    const health = await llamaManager.checkHealth(settings);
+    if (!health.ok) {
+      return component(
+        "llm",
+        "CLI motoru",
+        "fail",
+        health.error || "CLI motoru bulunamadı.",
+        "Ayarlar → CLI Sağlayıcısı ve CLI Yolu alanlarını kontrol et.",
+      );
+    }
+    return component(
+      "llm",
+      "CLI motoru",
+      "ok",
+      `CLI hazır: ${health.binary}${health.version ? ` (${health.version})` : ""}`,
+    );
+  }
   if (settings.engineMode === "external") {
     if (!llamaManager?.checkHealth) {
       return component(

@@ -173,13 +173,16 @@ export function detectEnvironmentDefaults() {
   }
 
   return {
-    engineMode: "embedded", // "embedded" | "external"
+    engineMode: "embedded", // "embedded" | "external" | "cli"
     externalProviderPreset: "custom",
     externalBaseUrl: "http://127.0.0.1:1234/v1",
     externalApiKey: "",
     // Boş bırakılırsa harici sunucunun /v1/models listesindeki ilk model kullanılır.
     externalModelName: "",
     externalSendThinkingParam: "auto", // "auto" | "on" | "off"
+    cliProvider: "opencode", // "opencode" | "claude" | "gemini" | "codex"
+    cliModel: "",
+    cliBinaryPath: "",
     embeddedPort: 18432,
     contextSize: 24576,
     profiles: {

@@ -26,6 +26,12 @@ import {
   localHttpFallbackUrl,
   shouldSendThinkingParam,
 } from "../backend/llamaManager.js";
+import {
+  CLI_PROVIDERS,
+  buildCliPrompt,
+  parseCliToolCalls,
+  runCliCompletion,
+} from "../backend/cliBridge.js";
 import { Il2CppIndex } from "../backend/il2cppParser.js";
 import { enrichGhidraC, resolveWindowsCommandShell } from "../backend/ghidraTargeted.js";
 import { extractZipEntryToFile, findZipEntry, listZipEntries, readZipEntryBuffer } from "../backend/zipLite.js";
@@ -3644,6 +3650,79 @@ test("arayüz sağlayıcı önayarlarını ve API anahtarı alanını bağlar", 
   assert.match(rendererSrc, /externalApiKey:/);
   assert.match(rendererSrc, /externalProviderPreset:/);
   assert.match(rendererSrc, /externalSendThinkingParam:/);
+});
+
+// ---------------------------------------------------------------------------
+console.log("\n[35] CLI / Abonelik Motoru (OpenCode, Claude, Gemini, Codex)");
+
+test("CLI sağlayıcı tanımları ve prompt/tool-call ayrıştırıcı doğru çalışır", () => {
+  assert.ok(CLI_PROVIDERS.opencode && CLI_PROVIDERS.claude && CLI_PROVIDERS.gemini && CLI_PROVIDERS.codex);
+  const prompt = buildCliPrompt(
+    [
+      { role: "system", content: "Analiz asistanı" },
+      { role: "user", content: "Fonksiyonları listele" },
+    ],
+    [{ function: { name: "search_classes" } }],
+  );
+  assert.match(prompt, /\[SYSTEM\]/);
+  assert.match(prompt, /\[USER\]/);
+  assert.match(prompt, /search_classes/);
+
+  const parsed = parseCliToolCalls(
+    'Kontrol ediyorum.\n```tool_call\n{"name":"search_classes","arguments":{"query":"Offer"}}\n```\n',
+  );
+  assert.equal(parsed.cleanText, "Kontrol ediyorum.");
+  assert.equal(parsed.toolCalls.length, 1);
+  assert.equal(parsed.toolCalls[0].function.name, "search_classes");
+  assert.deepEqual(JSON.parse(parsed.toolCalls[0].function.arguments), { query: "Offer" });
+});
+
+await testAsync("runCliCompletion stdin üzerinden prompt alır ve stdout'u stream eder", async () => {
+  const mockScript = path.join(TMP, "mock-cli.mjs");
+  fs.writeFileSync(
+    mockScript,
+    `let data = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { data += c; });
+process.stdin.on("end", () => {
+  process.stdout.write("CLI_OK:" + (data.includes("Merhaba") ? "YES" : "NO"));
+});`,
+    "utf8",
+  );
+  const chunks = [];
+  const res = await runCliCompletion({
+    settings: { engineMode: "cli", cliProvider: "opencode", _testCliScript: mockScript },
+    messages: [{ role: "user", content: "Merhaba" }],
+    onToken: (c) => chunks.push(c),
+  });
+  assert.equal(res.content, "CLI_OK:YES");
+  assert.equal(chunks.join(""), "CLI_OK:YES");
+  assert.deepEqual(res.toolCalls, []);
+});
+
+test("modelIdentity ve LlamaManager CLI modunu doğru tanımlar", () => {
+  const mgr = new LlamaManager();
+  assert.equal(
+    mgr.getModelId({ engineMode: "cli", cliProvider: "claude", cliModel: "sonnet" }),
+    "sonnet",
+  );
+  assert.equal(
+    mgr.getModelId({ engineMode: "cli", cliProvider: "opencode", cliModel: "" }),
+    "opencode-cli",
+  );
+});
+
+test("arayüz CLI / Abonelik motoru seçeneklerini bağlar", () => {
+  const htmlSrc = fs.readFileSync(path.join(ROOT, "ui", "index.html"), "utf8");
+  assert.match(htmlSrc, /value="cli"/);
+  assert.match(htmlSrc, /id="setCliProvider"/);
+  assert.match(htmlSrc, /id="setCliModel"/);
+  assert.match(htmlSrc, /id="setCliBinaryPath"/);
+
+  const rendererSrc = fs.readFileSync(path.join(ROOT, "ui", "renderer.js"), "utf8");
+  assert.match(rendererSrc, /cliProvider:/);
+  assert.match(rendererSrc, /cliModel:/);
+  assert.match(rendererSrc, /cliBinaryPath:/);
 });
 
 // ---------------------------------------------------------------------------

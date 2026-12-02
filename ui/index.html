@@ -468,7 +468,29 @@
             <select id="setEngineMode" class="select-input">
               <option value="embedded">Dahili Motor (llama-server — yerel GGUF)</option>
               <option value="external">Harici Sunucu / Bulut API (LM Studio, OpenAI, OpenRouter, DeepSeek, Proxy...)</option>
+              <option value="cli">CLI / Abonelik Motoru (OpenCode, Claude CLI, Gemini CLI, Codex)</option>
             </select>
+          </div>
+
+          <div class="form-group" id="groupCliConfig">
+            <label for="setCliProvider">CLI / Abonelik Sağlayıcısı</label>
+            <select id="setCliProvider" class="select-input">
+              <option value="opencode">OpenCode CLI (Ücretsiz & Abonelik Modelleri)</option>
+              <option value="claude">Claude Code CLI (Claude Pro / Max Aboneliği)</option>
+              <option value="gemini">Gemini CLI (Google Hesap Kotası)</option>
+              <option value="codex">Codex CLI (ChatGPT Plus / Pro Aboneliği)</option>
+            </select>
+            <div class="form-hint">Bilgisayarında oturum açmış CLI aracını doğrudan kullanır; yerel GPU belleği harcamaz.</div>
+            <div class="form-row" style="margin-top:8px;">
+              <div class="form-group">
+                <label for="setCliModel">CLI Modeli (Opsiyonel)</label>
+                <input id="setCliModel" class="text-input" type="text" placeholder="Boşsa CLI varsayılanı (örn. deepseek-v4.1-flash-free)" />
+              </div>
+              <div class="form-group">
+                <label for="setCliBinaryPath">Özel CLI Yolu (Opsiyonel)</label>
+                <input id="setCliBinaryPath" class="text-input" type="text" placeholder="Boşsa PATH üzerinden otomatik bulunur" />
+              </div>
+            </div>
           </div>
 
           <div class="form-group" id="groupModelSelect">

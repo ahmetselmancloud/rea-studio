@@ -186,7 +186,11 @@ const els = {
   btnToggleApiKey: document.getElementById("btnToggleApiKey"),
   setExternalModelName: document.getElementById("setExternalModelName"),
   setExternalThinkingMode: document.getElementById("setExternalThinkingMode"),
+  setCliProvider: document.getElementById("setCliProvider"),
+  setCliModel: document.getElementById("setCliModel"),
+  setCliBinaryPath: document.getElementById("setCliBinaryPath"),
   groupModelSelect: document.getElementById("groupModelSelect"),
+  groupCliConfig: document.getElementById("groupCliConfig"),
   groupExternalPreset: document.getElementById("groupExternalPreset"),
   groupExternalModel: document.getElementById("groupExternalModel"),
   groupExternalApiKey: document.getElementById("groupExternalApiKey"),
@@ -2736,8 +2740,12 @@ const PROVIDER_PRESETS = {
 };
 
 function syncEngineModeFields() {
-  const external = els.setEngineMode.value === "external";
-  els.groupModelSelect?.classList.toggle("hidden", external);
+  const mode = els.setEngineMode.value;
+  const embedded = mode === "embedded";
+  const external = mode === "external";
+  const cli = mode === "cli";
+  els.groupModelSelect?.classList.toggle("hidden", !embedded);
+  els.groupCliConfig?.classList.toggle("hidden", !cli);
   els.groupExternalPreset?.classList.toggle("hidden", !external);
   els.groupExternalModel?.classList.toggle("hidden", !external);
   els.groupExternalApiKey?.classList.toggle("hidden", !external);
@@ -2784,6 +2792,9 @@ els.btnSettings.addEventListener("click", () => {
   if (els.setExternalThinkingMode) {
     els.setExternalThinkingMode.value = s.externalSendThinkingParam || "auto";
   }
+  if (els.setCliProvider) els.setCliProvider.value = s.cliProvider || "opencode";
+  if (els.setCliModel) els.setCliModel.value = s.cliModel || "";
+  if (els.setCliBinaryPath) els.setCliBinaryPath.value = s.cliBinaryPath || "";
   els.setAdbPath.value = s.adbPath || "";
   els.setGhidraDir.value = s.ghidraInstallDir || "";
   els.setJavaHome.value = s.javaHome || "";
@@ -2821,6 +2832,9 @@ els.btnSaveSettings.addEventListener("click", async () => {
     externalApiKey: els.setExternalApiKey?.value.trim() || "",
     externalModelName: els.setExternalModelName.value.trim(),
     externalSendThinkingParam: els.setExternalThinkingMode?.value || "auto",
+    cliProvider: els.setCliProvider?.value || "opencode",
+    cliModel: els.setCliModel?.value.trim() || "",
+    cliBinaryPath: els.setCliBinaryPath?.value.trim() || "",
     adbPath: els.setAdbPath.value.trim(),
     ghidraInstallDir: els.setGhidraDir.value.trim(),
     javaHome: els.setJavaHome.value.trim(),
