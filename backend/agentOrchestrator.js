@@ -346,7 +346,7 @@ Kurallar:
 8. Çıkardığın gerçek kod bloklarını (C#, C pseudocode, Java, JS) sınıf ve metot adlarıyla paylaş; ardından mekanizmayı girişten veri/sunucu çağrısına kadar sade Türkçe ile adım adım anlat.
 9. Mantık sunucu tarafında (REST API / backend) çalışıyorsa istemciden görünenleri ve sunucuya bırakılanları açıkça ayır.
 10. Bir araç hata verirse aynı aracı tekrar denemek yerine farklı bir araç veya farklı parametre kullan.
-11. Cevabın kısa ve net olsun: önce "ne buldum", sonra "ne yapamadım/engel", en sonda "sonraki adım". Aynı cümleyi tekrar etme.
+11. Cevabın yapılandırılmış ve teknik açıdan doyurucu olsun: bulduğun gerçek fonksiyonları, XREF adreslerini, metinleri, API çağrılarını ve veri/kontrol akışını somut kanıtlarla ayrıntılı açıkla. "Devam edelim mi?" veya "Önce hangisine bakalım?" diyerek cevabı kısa kesip yarıda bırakma; bu turda araçlarla çıkarabildiğin tüm kanıtları eksiksiz sun.
 12. ${UNTRUSTED_SOURCE_RULE}`;
 }
 
