@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { PULLS_DIR, WORKSPACE_DIR } from "../config/defaults.js";
 import { listAsarEntries, listDirectorySourceFiles } from "./codeExtractor.js";
 import { Il2CppIndex } from "./il2cppParser.js";
+import { inspectPeBinary } from "./peInspector.js";
 import { extractZipEntryToFile, listZipEntries, readZipEntryBuffer } from "./zipLite.js";
 
 const execFileAsync = promisify(execFile);
@@ -1020,6 +1021,20 @@ export class TargetSession {
       rustInfo = null;
     }
 
+    const peInfo = await inspectPeBinary(detected.path);
+    if (peInfo?.ok && peInfo.packedLikely) {
+      const highSecs = peInfo.sections
+        .filter((s) => s.entropy >= 7.2 && s.rawSize >= 16384)
+        .map((s) => `${s.name || "(adsız)"} (${s.entropy})`)
+        .join(", ");
+      warnings.push({
+        severity: "warning",
+        code: "pe_packed_high_entropy",
+        title: "Paketlenmiş / korumalı ikili dosya tespit edildi",
+        detail: `Yüksek entropili PE bölümleri: ${highSecs}. Ghidra statik analizi yavaşlayabilir veya kısıtlı sembol üretebilir; PE Import/Export ve kaynak bilgileri yine de çıkarıldı.`,
+      });
+    }
+
     const openRes = await this.rea.callTool(
       settings,
       "open_binary",
@@ -1027,59 +1042,83 @@ export class TargetSession {
       300_000,
     );
     let overview = {};
+    let overviewFailed = false;
     try {
-      const overviewRes = await this.rea.callTool(settings, "binary_overview", {}, 180_000);
+      const overviewRes = await this.rea.callTool(settings, "binary_overview", {}, 120_000);
       overview = unwrapReaData(overviewRes) || {};
     } catch (ovErr) {
+      overviewFailed = true;
       warnings.push({
         severity: "warning",
         code: "ghidra_overview_timeout",
-        title: "Ghidra tam özeti zaman aşımına uğradı (hedef yine de açıldı)",
-        detail: `${ovErr?.message || String(ovErr)} — Paketlenmiş/korumalı veya büyük .exe dosyalarında Ghidra tam analizi uzun sürebilir; hedef temel modda açıldı.`,
+        title: "Ghidra tam özeti zaman aşımına uğradı (PE modunda açıldı)",
+        detail: `${ovErr?.message || String(ovErr)} — Paketlenmiş/korumalı veya büyük .exe dosyalarında Ghidra tam analizi uzun sürebilir; PE Import/Export, bölüm ve metin envanteri yüklendi.`,
       });
       try {
-        const layoutRes = await this.rea.callTool(
+        const peRes = await this.rea.callTool(
           settings,
-          "inspect_binary_layout",
+          "inspect_pe_resources",
           { path: detected.path },
           20_000,
         );
-        overview = unwrapReaData(layoutRes) || {};
+        overview = unwrapReaData(peRes) || {};
       } catch {
         overview = {};
       }
     }
 
-    let sampleProcedures = [];
-    try {
-      const listRes = await this.rea.callTool(settings, "list_procedures", {}, 60_000);
-      const listData = unwrapReaData(listRes);
-      let allProcs = [];
-      if (Array.isArray(listData?.procedures)) {
-        allProcs = listData.procedures;
-      } else if (Array.isArray(listData)) {
-        allProcs = listData;
-      }
+    if (peInfo?.ok) {
+      overview = {
+        ...overview,
+        pe: {
+          arch: peInfo.arch,
+          entryPointRva: peInfo.entryPointRva,
+          packedLikely: peInfo.packedLikely,
+          sections: peInfo.sections,
+          importedDlls: peInfo.importedDlls,
+          importCount: peInfo.imports.length,
+          exportCount: peInfo.exports.length,
+          sampleStrings: peInfo.strings.slice(0, 40),
+        },
+      };
+    }
 
-      // İç fonksiyonları ve harici DLL fonksiyonlarını ayıralım
-      const internalProcs = [];
-      const externalProcs = [];
-      for (const p of allProcs) {
-        const isExt = Boolean(
-          p?.procedure?.external ||
-          String(p?.address || "").startsWith("EXTERNAL:") ||
-          String(p?.value || p?.name || "").includes("::")
-        );
-        if (isExt) {
-          externalProcs.push(p);
-        } else {
-          internalProcs.push(p);
+    let sampleProcedures = [];
+    if (!overviewFailed) {
+      try {
+        const listRes = await this.rea.callTool(settings, "list_procedures", {}, 60_000);
+        const listData = unwrapReaData(listRes);
+        let allProcs = [];
+        if (Array.isArray(listData?.procedures)) {
+          allProcs = listData.procedures;
+        } else if (Array.isArray(listData)) {
+          allProcs = listData;
         }
+
+        // İç fonksiyonları ve harici DLL fonksiyonlarını ayıralım
+        const internalProcs = [];
+        const externalProcs = [];
+        for (const p of allProcs) {
+          const isExt = Boolean(
+            p?.procedure?.external ||
+            String(p?.address || "").startsWith("EXTERNAL:") ||
+            String(p?.value || p?.name || "").includes("::")
+          );
+          if (isExt) {
+            externalProcs.push(p);
+          } else {
+            internalProcs.push(p);
+          }
+        }
+        // Önce uygulamanın kendi fonksiyonlarını (2500 adede kadar), ardından harici DLL fonksiyonlarını ekleyelim
+        sampleProcedures = [...internalProcs.slice(0, 2500), ...externalProcs.slice(0, 1000)];
+      } catch {
+        sampleProcedures = [];
       }
-      // Önce uygulamanın kendi fonksiyonlarını (2500 adede kadar), ardından harici DLL fonksiyonlarını ekleyelim
-      sampleProcedures = [...internalProcs.slice(0, 2500), ...externalProcs.slice(0, 1000)];
-    } catch {
-      sampleProcedures = [];
+    }
+
+    if (sampleProcedures.length === 0 && peInfo?.ok && peInfo.explorerProcedures.length > 0) {
+      sampleProcedures = peInfo.explorerProcedures;
     }
 
     const explorerItems = il2cppIndex?.ok ? il2cppIndex.getExplorerItems(6000) : null;
