@@ -220,7 +220,11 @@ export async function inspectPeBinary(filePath, { maxImports = 400, maxExports =
  * Diskteki herhangi bir PE/native binary içinde hem ASCII hem UTF-16LE (Windows Unicode)
  * metin araması yapar. Stripped Windows C++/MFC uygulamalarında ~20-50 ms'de gerçek sonuç döner.
  */
-export async function searchBinaryStrings(filePath, pattern = "", { limit = 60, maxBytes = 32 * 1024 * 1024 } = {}) {
+export async function searchBinaryStrings(
+  filePath,
+  pattern = "",
+  { limit = 60, maxBytes = 32 * 1024 * 1024, peInfo = null, procedures = [] } = {},
+) {
   let buf;
   try {
     buf = await readFile(filePath);
@@ -229,6 +233,66 @@ export async function searchBinaryStrings(filePath, pattern = "", { limit = 60, 
   }
   const rawNeedle = String(pattern || "").trim().toLowerCase();
   const scanLen = Math.min(buf.length, maxBytes);
+
+  const offsetToVa = (off) => {
+    if (!peInfo?.ok || !Array.isArray(peInfo.sections)) return null;
+    for (const s of peInfo.sections) {
+      if (off >= s.rawOffset && off < s.rawOffset + s.rawSize) {
+        return peInfo.imageBase + s.virtualAddress + (off - s.rawOffset);
+      }
+    }
+    return null;
+  };
+
+  const codeSections = peInfo?.ok
+    ? peInfo.sections.filter((s) => (s.characteristics & 0x20000000) !== 0 || s.name === ".text")
+    : [];
+
+  const sortedFns = Array.isArray(procedures)
+    ? procedures
+        .filter((p) => p && typeof p === "object" && !p.external && p.address)
+        .map((p) => ({
+          name: p.name,
+          address: p.address,
+          start: Number.parseInt(String(p.address).replace(/^0x/i, ""), 16),
+          size: Number(p.size || 0),
+        }))
+        .filter((p) => Number.isFinite(p.start))
+    : [];
+
+  const findContainingFn = (codeVa) => {
+    for (const fn of sortedFns) {
+      if (fn.size > 0 && codeVa >= fn.start && codeVa < fn.start + fn.size) {
+        return `${fn.name} (${fn.address})`;
+      }
+    }
+    return null;
+  };
+
+  const findXrefsForVa = (strVa) => {
+    if (!strVa || !peInfo?.ok || peInfo.is64 || codeSections.length === 0) return [];
+    const needle4 = Buffer.alloc(4);
+    try {
+      needle4.writeUInt32LE(strVa >>> 0, 0);
+    } catch {
+      return [];
+    }
+    const refs = [];
+    for (const sec of codeSections) {
+      let pos = sec.rawOffset;
+      const end = Math.min(buf.length, sec.rawOffset + sec.rawSize);
+      while (pos < end && refs.length < 3) {
+        const hit = buf.indexOf(needle4, pos);
+        if (hit < 0 || hit >= end) break;
+        const codeVa = peInfo.imageBase + sec.virtualAddress + (hit - sec.rawOffset);
+        const fn = findContainingFn(codeVa);
+        refs.push(fn ? `${fn} @ 0x${codeVa.toString(16)}` : `0x${codeVa.toString(16)}`);
+        pos = hit + 4;
+      }
+      if (refs.length >= 3) break;
+    }
+    return refs;
+  };
 
   const runScan = (needles) => {
     const matches = [];
@@ -241,7 +305,15 @@ export async function searchBinaryStrings(filePath, pattern = "", { limit = 60, 
       if (needles.length > 0 && !needles.some((n) => lower.includes(n))) return;
       if (seen.has(lower)) return;
       seen.add(lower);
-      matches.push({ value: clean.slice(0, 220), offset: `0x${offset.toString(16)}`, encoding });
+      const va = offsetToVa(offset);
+      const xrefs = va && matches.length < 20 ? findXrefsForVa(va) : [];
+      matches.push({
+        value: clean.slice(0, 220),
+        offset: `0x${offset.toString(16)}`,
+        ...(va ? { va: `0x${va.toString(16)}` } : {}),
+        ...(xrefs.length ? { code_xrefs: xrefs } : {}),
+        encoding,
+      });
     };
 
     // 1) ASCII taraması

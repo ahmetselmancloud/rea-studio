@@ -279,7 +279,7 @@ export async function disassembleWithRizin({
   if (!assembly) {
     const fallback = await runRizin(
       bin,
-      ["-q", "-2", "-e", "scr.color=0", "-c", `s ${addr};pd 80`, path.resolve(binaryPath)],
+      ["-q", "-2", "-e", "scr.color=0", "-c", `s ${addr}-32;pd 80`, path.resolve(binaryPath)],
       { timeoutMs },
     );
     assembly = (fallback.stdout || "").trim();

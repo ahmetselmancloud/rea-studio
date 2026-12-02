@@ -70,7 +70,11 @@ async function autoPrefetchNativeContext(target, userMessage) {
   const query = [...keywords].slice(0, 5).join(" ");
   if (!query) return null;
 
-  const scanned = await searchBinaryStrings(target.path, query, { limit: 25 });
+  const scanned = await searchBinaryStrings(target.path, query, {
+    limit: 25,
+    peInfo: target.peInfo,
+    procedures: target.procedures || [],
+  });
   const topFns = (target.procedures || [])
     .filter((p) => typeof p === "object" && !p.external)
     .sort((a, b) => (b.size || 0) - (a.size || 0))
@@ -80,12 +84,13 @@ async function autoPrefetchNativeContext(target, userMessage) {
   if ((!scanned.matches || scanned.matches.length === 0) && topFns.length === 0) return null;
   const lines = [
     `\n\nOTOMATİK ÖN-ARAMA KANITLARI (${target.displayName}, sorgu: "${query}"):`,
-    "DİKKAT: Aşağıdakiler diskten doğrulanmış GERÇEK bulgulardır. Liste dışından fonksiyon/dosya adı UYDURMA; detay için bu adreslerle decompile_function çağır.",
+    "DİKKAT: Aşağıdakiler diskten doğrulanmış GERÇEK bulgulardır. Liste dışından fonksiyon/dosya adı UYDURMA; detay için code_xrefs adresleriyle decompile_function çağır.",
   ];
   if (scanned.matches?.length) {
-    lines.push("Bulunan gerçek metinler:");
+    lines.push("Bulunan gerçek metinler (ve kullanan kod adresleri):");
     for (const m of scanned.matches.slice(0, 20)) {
-      lines.push(`- [${m.offset}/${m.encoding}] ${m.value}`);
+      const xrefTag = m.code_xrefs?.length ? ` -> XREF: ${m.code_xrefs.join(", ")}` : "";
+      lines.push(`- [${m.va || m.offset}/${m.encoding}] ${m.value}${xrefTag}`);
     }
   }
   if (topFns.length) {
@@ -1710,7 +1715,11 @@ export class AgentOrchestrator {
       }
       if (toolName === "search_strings") {
         if (useLocalNative && target.path) {
-          const res = await searchBinaryStrings(target.path, args.pattern || "", { limit: 60 });
+          const res = await searchBinaryStrings(target.path, args.pattern || "", {
+            limit: 60,
+            peInfo: target.peInfo,
+            procedures: target.procedures || [],
+          });
           return {
             source: "pe-binary-scan",
             pattern: args.pattern || "",
@@ -1743,7 +1752,11 @@ export class AgentOrchestrator {
             })
             .slice(0, 30);
           const scanned = target.path
-            ? await searchBinaryStrings(target.path, args.query || "", { limit: 40 })
+            ? await searchBinaryStrings(target.path, args.query || "", {
+                limit: 40,
+                peInfo: target.peInfo,
+                procedures: target.procedures || [],
+              })
             : { matches: [] };
           const topInternalFns = pool
             .filter((p) => typeof p === "object" && !p.external)
