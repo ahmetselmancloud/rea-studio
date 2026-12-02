@@ -331,3 +331,103 @@ export async function runCliCompletion({
     proc.stdin.end(prompt);
   });
 }
+
+export const CLI_PRESET_MODELS = {
+  opencode: [
+    "deepseek-v4.1-flash-free",
+    "mimo-v2.6-flash-free",
+    "evren/qwen3.8-flash-next",
+    "evren/deepseek-v4.1-flash",
+  ],
+  claude: ["sonnet", "opus", "haiku", "claude-sonnet-4-6", "claude-opus-4-6", "claude-haiku-4-5"],
+  gemini: ["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite"],
+  codex: ["gpt-5.1-codex", "gpt-5.1-codex-mini", "o4-mini", "o3"],
+};
+
+const ANSI_RE = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+const OPENCODE_MODEL_RE = /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._:@-]+$/;
+
+function parseOpencodeModels(output) {
+  const text = String(output || "").replace(ANSI_RE, "");
+  const models = new Set();
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line && OPENCODE_MODEL_RE.test(line)) models.add(line);
+  }
+  return [...models].sort();
+}
+
+function runOpencodeModels(binary) {
+  return new Promise((resolve) => {
+    let out = "";
+    let done = false;
+    let timer = null;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      resolve(value);
+    };
+
+    let child;
+    try {
+      child = spawn(binary, ["models"], {
+        windowsHide: true,
+        shell: IS_WIN && /\.(cmd|bat)$/i.test(binary),
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } catch {
+      return finish("");
+    }
+
+    timer = setTimeout(() => {
+      try {
+        killTree(child);
+      } catch {
+        // ignore
+      }
+      finish(out);
+    }, 8000);
+
+    child.stdout?.on("data", (chunk) => {
+      out += chunk;
+    });
+    child.on("error", () => finish(""));
+    child.on("close", () => finish(out));
+  });
+}
+
+export async function listCliModels(settings = {}) {
+  const providerId = String(settings.cliProvider || settings.providerId || settings.provider || "opencode").toLowerCase();
+
+  if (providerId === "claude" || providerId === "gemini" || providerId === "codex") {
+    return { ok: true, models: CLI_PRESET_MODELS[providerId], source: "preset" };
+  }
+
+  if (providerId !== "opencode") {
+    return { ok: false, models: [], source: "preset", error: "Bilinmeyen CLI sağlayıcısı." };
+  }
+
+  if (typeof settings._testModelsOutput === "string") {
+    const models = parseOpencodeModels(settings._testModelsOutput);
+    return models.length >= 1
+      ? { ok: true, models, source: "live" }
+      : { ok: true, models: CLI_PRESET_MODELS.opencode, source: "preset" };
+  }
+
+  const binary = resolveCliBinary("opencode", settings.cliBinaryPath || settings.cliPath || "");
+  if (!binary) {
+    return {
+      ok: false,
+      models: CLI_PRESET_MODELS.opencode,
+      source: "preset",
+      error: "OpenCode CLI bulunamadı.",
+    };
+  }
+
+  const output = await runOpencodeModels(binary);
+  const models = parseOpencodeModels(output);
+  return models.length >= 1
+    ? { ok: true, models, source: "live" }
+    : { ok: true, models: CLI_PRESET_MODELS.opencode, source: "preset" };
+}

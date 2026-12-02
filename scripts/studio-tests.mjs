@@ -29,6 +29,7 @@ import {
 import {
   CLI_PROVIDERS,
   buildCliPrompt,
+  listCliModels,
   parseCliToolCalls,
   runCliCompletion,
 } from "../backend/cliBridge.js";
@@ -3723,6 +3724,26 @@ test("arayüz CLI / Abonelik motoru seçeneklerini bağlar", () => {
   assert.match(rendererSrc, /cliProvider:/);
   assert.match(rendererSrc, /cliModel:/);
   assert.match(rendererSrc, /cliBinaryPath:/);
+  assert.match(rendererSrc, /api\.listRemoteModels\(/);
+  assert.match(htmlSrc, /id="btnFetchExternalModels"/);
+  assert.match(htmlSrc, /id="btnFetchCliModels"/);
+});
+
+await testAsync("listCliModels OpenCode canlı çıktısını ve diğer CLI önayarlarını listeler", async () => {
+  const oc = await listCliModels({
+    cliProvider: "opencode",
+    _testModelsOutput: "\u001b[32mevren/qwen3.8-flash-next\u001b[0m\nopencode/deepseek-v4.1-flash-free\nnot a model line\n",
+  });
+  assert.equal(oc.ok, true);
+  assert.equal(oc.source, "live");
+  assert.deepEqual(oc.models, ["evren/qwen3.8-flash-next", "opencode/deepseek-v4.1-flash-free"]);
+
+  const claude = await listCliModels({ cliProvider: "claude" });
+  assert.equal(claude.ok, true);
+  assert.ok(claude.models.includes("sonnet"));
+  const gemini = await listCliModels({ cliProvider: "gemini" });
+  assert.equal(gemini.ok, true);
+  assert.ok(gemini.models.includes("gemini-2.5-pro"));
 });
 
 // ---------------------------------------------------------------------------

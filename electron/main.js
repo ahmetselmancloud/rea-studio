@@ -11,6 +11,7 @@ import {
   WORKSPACE_DIR,
 } from "../config/defaults.js";
 import { LlamaManager } from "../backend/llamaManager.js";
+import { listCliModels } from "../backend/cliBridge.js";
 import { ReaClientManager } from "../backend/reaClient.js";
 import { listRunningPcApps, TargetSession, unwrapReaData } from "../backend/targetResolver.js";
 import { callees, normalizeXrefs, referencedStrings } from "../backend/xrefAnalysis.js";
@@ -431,6 +432,19 @@ ipcMain.handle("app:save-settings", async (_ev, partial) => {
     mainWindow.setTitle(`REA Studio - ${identity.modelShortLabel} & REA`);
   }
   return { settings: currentSettings, ...identity };
+});
+
+ipcMain.handle("models:list-remote", async (_ev, draftSettings = {}) => {
+  const merged = { ...currentSettings, ...draftSettings };
+  if (merged.engineMode === "cli") {
+    return await listCliModels(merged);
+  }
+  const health = await llamaManager.checkHealth({ ...merged, engineMode: "external" });
+  if (!health.ok) {
+    return { ok: false, models: [], error: health.error || "Model listesi alınamadı." };
+  }
+  const models = Array.isArray(health.models) ? [...new Set(health.models)].sort() : [];
+  return { ok: true, models, source: "live" };
 });
 
 ipcMain.handle("app:health-check", async () => {

@@ -483,8 +483,15 @@
             <div class="form-hint">Bilgisayarında oturum açmış CLI aracını doğrudan kullanır; yerel GPU belleği harcamaz.</div>
             <div class="form-row" style="margin-top:8px;">
               <div class="form-group">
-                <label for="setCliModel">CLI Modeli (Opsiyonel)</label>
-                <input id="setCliModel" class="text-input" type="text" placeholder="Boşsa CLI varsayılanı (örn. deepseek-v4.1-flash-free)" />
+                <label for="setCliModelSelect">CLI Model Seçimi</label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <select id="setCliModelSelect" class="select-input" style="flex:1;">
+                    <option value="">(CLI varsayılanı)</option>
+                  </select>
+                  <button id="btnFetchCliModels" class="btn btn-outline btn-xs" type="button">Modelleri Getir</button>
+                </div>
+                <input id="setCliModel" class="text-input" type="text" style="margin-top:6px;" placeholder="Listeden seç veya özel model adı yaz" />
+                <div id="cliModelFetchHint" class="form-hint">Sağlayıcı seçince modeller otomatik listelenir.</div>
               </div>
               <div class="form-group">
                 <label for="setCliBinaryPath">Özel CLI Yolu (Opsiyonel)</label>
@@ -516,9 +523,15 @@
           </div>
 
           <div class="form-group" id="groupExternalModel">
-            <label>Harici Model Adı</label>
-            <input id="setExternalModelName" class="text-input" type="text" placeholder="Boş bırakılırsa sunucudaki ilk model kullanılır" />
-            <div class="form-hint">Sunucunun <code>/v1/models</code> listesindeki model kimliği (örn. <code>gpt-4.1-mini</code>, <code>deepseek-chat</code>). Boşsa otomatik seçilir.</div>
+            <label for="setExternalModelSelect">Harici Model Seçimi</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <select id="setExternalModelSelect" class="select-input" style="flex:1;">
+                <option value="">(Önce "Modelleri Getir"e tıkla veya aşağıya yaz)</option>
+              </select>
+              <button id="btnFetchExternalModels" class="btn btn-outline btn-xs" type="button">Modelleri Getir</button>
+            </div>
+            <input id="setExternalModelName" class="text-input" type="text" style="margin-top:6px;" placeholder="Boş bırakılırsa sunucudaki ilk model kullanılır" />
+            <div id="externalModelFetchHint" class="form-hint">URL ve (gerekiyorsa) API anahtarını girdikten sonra <strong>Modelleri Getir</strong>'e tıklayarak modelleri seçebilirsin.</div>
           </div>
 
           <div class="form-group" id="groupExternalApiKey">

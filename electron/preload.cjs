@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("reaStudio", {
   getInitState: () => ipcRenderer.invoke("app:get-init-state"),
   healthCheck: () => ipcRenderer.invoke("app:health-check"),
   saveSettings: (partial) => ipcRenderer.invoke("app:save-settings", partial),
+  listRemoteModels: (draftSettings) => ipcRenderer.invoke("models:list-remote", draftSettings),
   startEngines: () => ipcRenderer.invoke("app:start-engines"),
   stopLlm: () => ipcRenderer.invoke("app:stop-llm"),
 

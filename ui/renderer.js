@@ -184,9 +184,15 @@ const els = {
   setExternalUrl: document.getElementById("setExternalUrl"),
   setExternalApiKey: document.getElementById("setExternalApiKey"),
   btnToggleApiKey: document.getElementById("btnToggleApiKey"),
+  setExternalModelSelect: document.getElementById("setExternalModelSelect"),
+  btnFetchExternalModels: document.getElementById("btnFetchExternalModels"),
+  externalModelFetchHint: document.getElementById("externalModelFetchHint"),
   setExternalModelName: document.getElementById("setExternalModelName"),
   setExternalThinkingMode: document.getElementById("setExternalThinkingMode"),
   setCliProvider: document.getElementById("setCliProvider"),
+  setCliModelSelect: document.getElementById("setCliModelSelect"),
+  btnFetchCliModels: document.getElementById("btnFetchCliModels"),
+  cliModelFetchHint: document.getElementById("cliModelFetchHint"),
   setCliModel: document.getElementById("setCliModel"),
   setCliBinaryPath: document.getElementById("setCliBinaryPath"),
   groupModelSelect: document.getElementById("groupModelSelect"),
@@ -2774,6 +2780,128 @@ els.btnToggleApiKey?.addEventListener("click", () => {
   els.btnToggleApiKey.textContent = isHidden ? "Gizle" : "Göster";
 });
 
+function populateRemoteModelSelect(selectEl, models, currentValue, defaultLabel) {
+  if (!selectEl) return;
+  selectEl.innerHTML = "";
+  const defOpt = document.createElement("option");
+  defOpt.value = "";
+  defOpt.textContent = defaultLabel;
+  selectEl.appendChild(defOpt);
+  const list = Array.isArray(models) ? models : [];
+  if (currentValue && !list.includes(currentValue)) {
+    const curOpt = document.createElement("option");
+    curOpt.value = currentValue;
+    curOpt.textContent = `${currentValue} (mevcut)`;
+    selectEl.appendChild(curOpt);
+  }
+  for (const modelId of list) {
+    const opt = document.createElement("option");
+    opt.value = modelId;
+    opt.textContent = modelId;
+    selectEl.appendChild(opt);
+  }
+  selectEl.value = currentValue || "";
+}
+
+async function fetchExternalModels() {
+  if (!els.btnFetchExternalModels || !els.setExternalModelSelect) return;
+  const baseUrl = els.setExternalUrl.value.trim();
+  if (!baseUrl) {
+    if (els.externalModelFetchHint) els.externalModelFetchHint.textContent = "Önce Harici Sunucu URL'sini gir.";
+    return;
+  }
+  els.btnFetchExternalModels.disabled = true;
+  els.btnFetchExternalModels.textContent = "Getiriliyor…";
+  if (els.externalModelFetchHint) els.externalModelFetchHint.textContent = "Sunucudan modeller çekiliyor…";
+  try {
+    const res = await api.listRemoteModels({
+      engineMode: "external",
+      externalBaseUrl: baseUrl,
+      externalApiKey: els.setExternalApiKey?.value.trim() || "",
+      externalModelName: els.setExternalModelName.value.trim(),
+    });
+    if (!res?.ok) {
+      if (els.externalModelFetchHint) {
+        els.externalModelFetchHint.textContent = `Alınamadı: ${res?.error || "Bağlantı hatası"}`;
+      }
+      return;
+    }
+    populateRemoteModelSelect(
+      els.setExternalModelSelect,
+      res.models || [],
+      els.setExternalModelName.value.trim(),
+      "(Otomatik — ilk model)",
+    );
+    if (els.externalModelFetchHint) {
+      els.externalModelFetchHint.textContent = `${(res.models || []).length} model listelendi. Yukarıdan seçebilirsin.`;
+    }
+  } catch (err) {
+    if (els.externalModelFetchHint) {
+      els.externalModelFetchHint.textContent = `Hata: ${err?.message || String(err)}`;
+    }
+  } finally {
+    els.btnFetchExternalModels.disabled = false;
+    els.btnFetchExternalModels.textContent = "Modelleri Getir";
+  }
+}
+
+async function fetchCliModels() {
+  if (!els.btnFetchCliModels || !els.setCliModelSelect) return;
+  els.btnFetchCliModels.disabled = true;
+  els.btnFetchCliModels.textContent = "Getiriliyor…";
+  if (els.cliModelFetchHint) els.cliModelFetchHint.textContent = "CLI modelleri alınıyor…";
+  try {
+    const res = await api.listRemoteModels({
+      engineMode: "cli",
+      cliProvider: els.setCliProvider?.value || "opencode",
+      cliBinaryPath: els.setCliBinaryPath?.value.trim() || "",
+    });
+    populateRemoteModelSelect(
+      els.setCliModelSelect,
+      res?.models || [],
+      els.setCliModel?.value.trim() || "",
+      "(CLI varsayılanı)",
+    );
+    if (els.cliModelFetchHint) {
+      if (!res?.ok && res?.error) {
+        els.cliModelFetchHint.textContent = `${res.error} (hazır liste gösteriliyor)`;
+      } else {
+        const tag = res?.source === "live" ? "canlı CLI listesi" : "hazır liste";
+        els.cliModelFetchHint.textContent = `${(res?.models || []).length} model listelendi (${tag}).`;
+      }
+    }
+  } catch (err) {
+    if (els.cliModelFetchHint) {
+      els.cliModelFetchHint.textContent = `Hata: ${err?.message || String(err)}`;
+    }
+  } finally {
+    els.btnFetchCliModels.disabled = false;
+    els.btnFetchCliModels.textContent = "Modelleri Getir";
+  }
+}
+
+els.btnFetchExternalModels?.addEventListener("click", () => {
+  fetchExternalModels();
+});
+
+els.setExternalModelSelect?.addEventListener("change", () => {
+  if (els.setExternalModelSelect.value) {
+    els.setExternalModelName.value = els.setExternalModelSelect.value;
+  }
+});
+
+els.btnFetchCliModels?.addEventListener("click", () => {
+  fetchCliModels();
+});
+
+els.setCliModelSelect?.addEventListener("change", () => {
+  els.setCliModel.value = els.setCliModelSelect.value;
+});
+
+els.setCliProvider?.addEventListener("change", () => {
+  fetchCliModels();
+});
+
 els.btnSettings.addEventListener("click", () => {
   const s = state.settings;
   if (!s) return;
@@ -2816,6 +2944,9 @@ els.btnSettings.addEventListener("click", () => {
   );
   syncEngineModeFields();
   els.settingsModal.classList.remove("hidden");
+  if (els.setEngineMode.value === "cli") {
+    fetchCliModels();
+  }
 });
 
 els.btnCloseSettings.addEventListener("click", () => {
