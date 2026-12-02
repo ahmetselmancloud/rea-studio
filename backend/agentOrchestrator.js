@@ -1688,24 +1688,26 @@ export class AgentOrchestrator {
       }
       if (toolName === "decompile_function") {
         let pseudo = "";
-        try {
-          const res = await this.rea.callTool(settings, "procedure_pseudo_code", {
-            procedure: args.procedure,
-          });
-          const d = unwrapReaData(res) || {};
-          pseudo = typeof d === "string" ? d : d.pseudo_code || d.pseudocode || d.code || "";
-        } catch {
-          pseudo = "";
-        }
-
         let dossier = null;
-        try {
-          const fnRes = await this.rea.callTool(settings, "analyze_function", {
-            procedure: args.procedure,
-          });
-          dossier = unwrapReaData(fnRes);
-        } catch {
-          dossier = null;
+        if (!useLocalNative) {
+          try {
+            const res = await this.rea.callTool(settings, "procedure_pseudo_code", {
+              procedure: args.procedure,
+            });
+            const d = unwrapReaData(res) || {};
+            pseudo = typeof d === "string" ? d : d.pseudo_code || d.pseudocode || d.code || "";
+          } catch {
+            pseudo = "";
+          }
+
+          try {
+            const fnRes = await this.rea.callTool(settings, "analyze_function", {
+              procedure: args.procedure,
+            });
+            dossier = unwrapReaData(fnRes);
+          } catch {
+            dossier = null;
+          }
         }
 
         let codeText = pseudo || dossier?.pseudocode || dossier?.pseudo_code || "";
@@ -1764,6 +1766,14 @@ export class AgentOrchestrator {
         };
       }
       if (toolName === "get_xrefs") {
+        if (useLocalNative) {
+          return {
+            source: target.rizinReady ? "rizin-local" : "pe-local",
+            address: args.address,
+            references: [],
+            note: "Hızlı yerel PE/Rizin modunda çapraz referans grafiği sınırlıdır; tam xref için Ghidra oturumu gerekir.",
+          };
+        }
         const res = await this.rea.callTool(settings, "xrefs", { address: args.address });
         return unwrapReaData(res);
       }
