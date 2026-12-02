@@ -138,14 +138,34 @@ export function extractClaims(text, { maxClaims = 40 } = {}) {
     ),
   );
 
-  // Çarpanlar: ×0,80, x1.5, 1,5x, çarpan 0.8, 2 kat
+const INTERNAL_TOOL_NAMES = new Set([
+  "search_strings",
+  "search_functions",
+  "trace_feature",
+  "decompile_function",
+  "get_xrefs",
+  "read_source_file",
+  "search_files",
+  "search_classes",
+  "inspect_class",
+  "decompile_method",
+  "search_il2cpp_types",
+  "inspect_il2cpp_type",
+  "decompile_il2cpp_method",
+  "search_il2cpp_strings",
+  "read_web_source",
+  "add_evidence",
+  "search_evidence",
+]);
+
+  // Çarpanlar: ×0,80, x1.5, 1,5x, çarpan 0.8, 2 kat (x86/x64 CPU mimarileri ve satır başı Markdown '*' hariç)
   add(
-    collectPattern(/(?:[×*]\s*(\d+(?:[.,]\d+)?))/gu, source, "multiplier", (raw) =>
+    collectPattern(/(?:×\s*(\d+(?:[.,]\d+)?)|(?<![\n\r^])\*\s*(\d+(?:[.,]\d+)?))/gu, source, "multiplier", (raw) =>
       parseLocalizedNumber(raw),
     ),
   );
   add(
-    collectPattern(/(?<![\p{L}\p{N}_])[xX]\s*(\d+(?:[.,]\d+)?)/gu, source, "multiplier", (raw) =>
+    collectPattern(/(?<![\p{L}\p{N}_])[xX](?!86\b|64\b|32\b)\s*(\d+(?:[.,]\d+)?)/gu, source, "multiplier", (raw) =>
       parseLocalizedNumber(raw),
     ),
   );
@@ -200,7 +220,7 @@ export function extractClaims(text, { maxClaims = 40 } = {}) {
   }
   for (const match of source.matchAll(/`([\p{L}_][\p{L}\p{N}_]{3,80})`/gu)) {
     const raw = match[1];
-    if (!/[A-Z_]/.test(raw)) continue;
+    if (!/[A-Z_]/.test(raw) || INTERNAL_TOOL_NAMES.has(raw)) continue;
     capturedMethods.add(raw);
     all.push({
       kind: "method",
@@ -214,7 +234,7 @@ export function extractClaims(text, { maxClaims = 40 } = {}) {
   const identifierRegex = /\b[\p{L}_][\p{L}\p{N}_]{2,80}\b/gu;
   for (const match of source.matchAll(identifierRegex)) {
     const raw = match[0];
-    if (raw.length < 4) continue;
+    if (raw.length < 4 || INTERNAL_TOOL_NAMES.has(raw)) continue;
     if ([...capturedMethods].some((name) => name.includes(raw))) continue;
     const upperCount = (raw.match(/\p{Lu}/gu) || []).length;
     const hasLower = /\p{Ll}/u.test(raw);

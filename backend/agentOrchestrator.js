@@ -84,11 +84,15 @@ async function autoPrefetchNativeContext(target, userMessage) {
   if ((!scanned.matches || scanned.matches.length === 0) && topFns.length === 0) return null;
   const lines = [
     `\n\nOTOMATİK ÖN-ARAMA KANITLARI (${target.displayName}, sorgu: "${query}"):`,
-    "DİKKAT: Aşağıdakiler diskten doğrulanmış GERÇEK bulgulardır. Liste dışından fonksiyon/dosya adı UYDURMA; detay için code_xrefs adresleriyle decompile_function çağır.",
+    "DİKKAT: Aşağıdakiler diskten doğrulanmış GERÇEK bulgulardır. Liste dışından fonksiyon/dosya adı UYDURMA.",
+    "ÖNCELİK: Aşağıda XREF (kod adresi) bulunan satırlar doğrudan ilgili özelliğin fonksiyonudur — önce o XREF adresleriyle decompile_function çağır.",
   ];
   if (scanned.matches?.length) {
+    const withXref = scanned.matches.filter((m) => m.code_xrefs?.length);
+    const withoutXref = scanned.matches.filter((m) => !m.code_xrefs?.length);
+    const ordered = [...withXref, ...withoutXref].slice(0, 20);
     lines.push("Bulunan gerçek metinler (ve kullanan kod adresleri):");
-    for (const m of scanned.matches.slice(0, 20)) {
+    for (const m of ordered) {
       const xrefTag = m.code_xrefs?.length ? ` -> XREF: ${m.code_xrefs.join(", ")}` : "";
       lines.push(`- [${m.va || m.offset}/${m.encoding}] ${m.value}${xrefTag}`);
     }
